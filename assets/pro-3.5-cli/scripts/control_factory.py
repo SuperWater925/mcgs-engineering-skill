@@ -46,6 +46,10 @@ FIELDS = {'name', 'bounds', 'text', 'caption', 'binding', 'binding_id', 'binding
           'minimum', 'maximum', 'press_source', 'release_source', 'fill', 'border',
           'text_color', 'font', 'alignment', 'unit', 'decimals', 'visible_when',
           'write_binding', 'state_layout', 'state_edits', 'animations'}
+UNVERIFIED_DATA_OBJECT_ACTION = (
+    'Native standard-button data_object_action writes require verified original-tool mode encodings. '
+    'Use mcgs_file.py inspect to read the archived action fields.'
+)
 
 
 def text(value):
@@ -403,6 +407,8 @@ def edit_control_click(value, spec):
 
 def edit_control(kind, payload, edits, variables=None, *, picture_references=None):
     """Edit supported original classes, restoring every unmodified animation."""
+    if isinstance(edits, dict) and 'data_object_action' in edits:
+        raise ValueError(UNVERIFIED_DATA_OBJECT_ACTION)
     if isinstance(edits, dict) and 'click_event_source' in edits:
         if edits.keys() != {'click_event_source'}:
             raise ValueError('Native control Click script requires a dedicated edit')
@@ -647,6 +653,8 @@ def new_default_data_display(value, name, bounds):
 
 
 def make_control(item, variables, primitives=None, source_pages=()):
+    if isinstance(item, dict) and 'data_object_action' in item:
+        raise ValueError(UNVERIFIED_DATA_OBJECT_ACTION)
     if isinstance(item, dict) and item.get('type') == 'bitmap':
         base = {'type', 'name', 'bounds'}
         if item.keys() == base | {'clone_from'}:

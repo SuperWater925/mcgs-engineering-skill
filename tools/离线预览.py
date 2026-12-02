@@ -7,6 +7,7 @@ Std two-state selectors, Input frame and Multi primary ink match static evidence
 
 用法：python 离线预览.py --export-dir <run.ps1 inspect 导出或候选导出> --output <新目录>
       [--full-dir <另一份含 MCGSLINGUIST 的导出>] [--windows 1 2 ...] [--active-map <规则.json>]
+      [--runtime-values <指定变量值的 JSON 对象>]
 已知与原厂运行时不一致的地方见 references/ui-tools.md。
 """
 from pathlib import Path
@@ -32,6 +33,7 @@ from 旧下拉框与历史表样式 import parse_record as parse_old_legacy_styl
 from 当前存盘浏览样式 import parse_record as parse_current_savedata_style
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from mcgs_ui import Export as NativeExport
+from mcgs_preview_visibility import parse_runtime_values, visibility_result
 def parse_legacy_style(record):
     return parse_current_savedata_style(record) if record.type_id==0x5033 else parse_old_legacy_style(record)
 import mcgs_native_zip as nativezip
@@ -52,6 +54,8 @@ def plugin_fonts(raw,plugin=False):
 FONT_DIR=Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts'
 
 PALETTE=dict(ink='#233748',muted='#5F7282',line='#A7BDCD',white='#FFFFFF',head='#DCEAF4',field='#EDF4F9',secondary='#E7F0F7',blue='#236FAE')
+STATE_REPORT = '状态渲染报告.json'
+STATE_GALLERY = '状态预览索引.html'
 FONTS={}
 def sha(b):return hashlib.sha256(b).hexdigest()
 def dump(p,o):Path(p).write_text(json.dumps(o,ensure_ascii=False,indent=2)+'\n','utf-8')
@@ -347,14 +351,29 @@ class Project:
         if d.get('image_mirror_consistent') is False:d['image_semantic_hazards'].append(dict(reason='input_image_enable_or_picture_mirrors_disagree'))
         return d
 
-def render_project(project,out,window_ids=None):
+def render_project(project,out,window_ids=None,*,runtime_values=None):
+    if runtime_values is not None and not isinstance(runtime_values, dict):
+        raise ValueError('指定运行态变量值必须是 JSON 对象')
     started=time.perf_counter()
     out=Path(out);out.mkdir(parents=True,exist_ok=True);results=[];models=[]
+    runtime_preview = runtime_values is not None
+    image_prefix = '状态_' if runtime_preview else ''
+    report_name = STATE_REPORT if runtime_preview else '离线渲染报告.json'
+    gallery_name = STATE_GALLERY if runtime_preview else '全工程预览索引.html'
+    read_errors = list(project.read_errors) if runtime_preview else project.read_errors
     for wid,w in sorted(project.windows.items()):
         if window_ids and wid not in window_ids:continue
         im=Image.new('RGB',(w['width'],w['height']),clr(w['bg']));layers=project.layers(wid);issues=[];opaque=[];buttons=[];tables=[];drawn=[];pictures_used=set();image_checks=[];paint_checks=[]
-        def render_model(c,depth=0):
+        visibility = []
+        def render_model(c,control_path):
             if c is None:return
+            if runtime_preview:
+                state = visibility_result(c['animations'], runtime_values)
+                if state is not None:
+                    visibility.append(dict(window=c['window'], control=c['identity'],
+                                           control_path=list(control_path), **state))
+                    if state['result'] == 'hidden':
+                        return
             x,y,r,b=c['rect'];kind=c['kind'];name=c['name'];ident=c['identity'];d=ImageDraw.Draw(im)
             if c.get('native_images') is not None:
                 image_checks.append(dict(control=ident,rect=c['rect'],slots=c['native_images'],hazards=c['image_semantic_hazards'],stored_two_state_style=c.get('stored_two_state_style'),image_mirror_consistent=c.get('image_mirror_consistent')))
@@ -446,7 +465,7 @@ def render_project(project,out,window_ids=None):
             elif kind=='group':
                 for i,record in enumerate(c['children']):
                     child=project.native_model(record,c['window'],i,path=name+'/',group_rect=c['rect'],descendant_style=c.get('descendant_style'))
-                    render_model(child,depth+1)
+                    render_model(child,control_path + (i,))
             elif kind=='table':
                 q=c['recipe'];updates={v['index']:v for v in c.get('column_updates',[])};row=max(24,c['row_height']);cursor=x+1;visible=[]
                 d.rectangle((x,y,r,b),fill=c.get('row_fill',PALETTE['white']),outline=c.get('grid',c['border']))
@@ -521,15 +540,21 @@ def render_project(project,out,window_ids=None):
         for lid in layers:
             layer=project.windows[lid]
             for i,record in enumerate(layer['controls']):
-                try:render_model(project.native_model(record,lid,i))
-                except Exception as e:project.read_errors.append(dict(window=lid,index=i,error=str(e)))
+                try:render_model(project.native_model(record,lid,i),(i,))
+                except Exception as e:read_errors.append(dict(window=lid,index=i,error=str(e)))
         canvas=Image.new('RGB',(im.width,im.height+88),'white');canvas.paste(im,(0,0))
         mode='候选原生块字段' if project.is_candidate else '实际工程导出字段'
+        if runtime_preview:
+            mode+=' · 指定变量状态'
         text(canvas,[16,im.height+4,im.width-16,im.height+40],f'{wid:02d} {w["name"]} · 公共层 '+','.join(map(str,layers))+f' · {mode}',20,PALETTE['muted'])
-        text(canvas,[16,im.height+42,im.width-16,im.height+82],'离线字段渲染，非原厂截图 · 动态值均为占位 · 原生内部构件/滚动条绘制近似处已列报告',19,PALETTE['muted'])
+        note = ('指定状态离线预览，非原厂截图 · 未知可见条件保留并列入报告' if runtime_preview else
+                '离线字段渲染，非原厂截图 · 动态值均为占位 · 原生内部构件/滚动条绘制近似处已列报告')
+        text(canvas,[16,im.height+42,im.width-16,im.height+82],note,19,PALETTE['muted'])
         safe_name=re.sub(r'[<>:"/\\|?*\x00-\x1f]','_',w['name']).rstrip(' .') or '窗口'
-        fn=out/f'{wid:02d}_{safe_name}.png';canvas.save(fn)
+        fn=out/f'{image_prefix}{wid:02d}_{safe_name}.png';canvas.save(fn)
         results.append(dict(id=wid,name=w['name'],image=str(fn),layers=layers,own_control_count=len(w['controls']),rendered_control_records=len(drawn),fixed_text_overflow=issues,tables=tables,touch_controls=buttons,pictures_used=sorted(pictures_used),native_image_gate_checks=image_checks,native_paint_checks=paint_checks,opaque_internals=opaque))
+        if runtime_preview:
+            results[-1]['runtime_visibility'] = visibility
     thumbs=[];tw=480;th=320;cols=4
     for page in results:
         full=Image.open(page['image']).convert('RGB');thumb=Image.new('RGB',(tw,th),'white');full.thumbnail((tw,th-34));thumb.paste(full,((tw-full.width)//2,34))
@@ -537,11 +562,11 @@ def render_project(project,out,window_ids=None):
         text(thumb,[8,0,tw-8,32],f'{page["id"]:02d} {page["name"]}'+structural,20,PALETTE['ink']);thumbs.append(thumb)
     contact=Image.new('RGB',(cols*tw,max(1,math.ceil(len(thumbs)/cols))*th),'#D7E2EB')
     for n,thumb in enumerate(thumbs):contact.paste(thumb,((n%cols)*tw,(n//cols)*th))
-    sheet=out/('全部窗口_公共层合成总览.png' if window_ids is None else '指定窗口_公共层合成总览.png');contact.save(sheet)
+    sheet=out/(image_prefix+('全部窗口_公共层合成总览.png' if window_ids is None else '指定窗口_公共层合成总览.png'));contact.save(sheet)
     used_assets=set(n for p in results for n in p['pictures_used'])
     image_map={q['control']:q for p in results for q in p['native_image_gate_checks']}
     report=dict(input_sha256=project.input_sha,project_family=project.family,source_export_folder=str(project.export),source_index_sha256=project.index_sha,source_window_blob_sha256={str(i):w['source_sha'] for i,w in project.windows.items()},renderer_sha256=sha(Path(__file__).read_bytes()),phase='candidate_native_blocks' if project.is_candidate else 'actual_native_export',language_table_loaded=bool(project.language),active_rules=project.active_rules,shared_window_layout_limits=project.shared_window_layout_limits,actual_mcs_reread=not project.is_candidate,actual_database_reread=not project.is_candidate,window_count=len(results),
-                all_pages=results,contact_sheet=str(sheet),read_errors=project.read_errors,picture_assets_loaded=len(project.assets),asset_decode_limits=project.asset_errors,vector_asset_render_approximations=project.asset_render_limits,used_picture_assets=sorted(used_assets),visible_asset_render_approximations=[v for v in project.asset_render_limits if v['picture_name'] in used_assets],
+                all_pages=results,contact_sheet=str(sheet),read_errors=read_errors,picture_assets_loaded=len(project.assets),asset_decode_limits=project.asset_errors,vector_asset_render_approximations=project.asset_render_limits,used_picture_assets=sorted(used_assets),visible_asset_render_approximations=[v for v in project.asset_render_limits if v['picture_name'] in used_assets],
                 native_image_semantics=dict(enable_flags_followed=True,unique_control_checks=list(image_map.values()),hazards=[dict(control=k,**v) for k,q in image_map.items() for v in q['hazards']],native_check_result_not_inferred_from_pixels=True),
                 native_paint_semantics=dict(standard_button_two_state_selector_indexes=[8,9,10,11],standard_default_state_color_indexes=[6,7,5],input_color_and_frame_indexes=[0,1,2],input_frame1_border='native fixed black',multi_primary_ink='childtail DWORD0',common_enable_words_respected=True,navigation_active_state='按 --active-map 规则模拟，未执行原生表达式；无规则时全部画常态',multi_5028_common_pen='不画（原厂运行时不画）',draw_edge_pixels='原生分支已证，系统3D颜色与像素为静态近似，未伪作flat',text_alignment='Label/Input水平垂直对齐、字形与裁切仍为静态近似；MCS原对齐字段完整保留，不能据此图认定像素一致',disabled_state='安全条件、变灰/隐藏政策未执行，使用正常静态色；运行条件可能改变文字显示'),
                 original_empty_structural_windows=[dict(id=w['id'],name=w['name'],own_control_count=0,parents=w['parents'],note='原工程本窗无独立控件；渲染其原公共层，不新增虚构业务功能') for w in project.windows.values() if not w['controls']],
@@ -551,18 +576,42 @@ def render_project(project,out,window_ids=None):
     report.update(requested_windows=project.requested_windows,parsed_window_count=len(project.windows),total_window_count=project.total_window_count,
                   svg_batch_count=project.svg_batch_count,
                   timings_ms={'load':project.load_ms,'render':round((time.perf_counter()-started)*1000,3)})
-    dump(out/'离线渲染报告.json',report)
+    if runtime_preview:
+        report['preview_mode'] = 'runtime_visibility'
+        report['runtime_visibility'] = dict(
+            provided_variable_names=sorted(runtime_values), unresolved_policy='render_and_report',
+            result_counts=dict(Counter(row['result'] for page in results for row in page['runtime_visibility'])))
+    dump(out/report_name,report)
     cards=[]
     for page in results:
         fn=Path(page['image']).name;title=html.escape(f'{page["id"]:02d} {page["name"]}')
         note=f'独立控件 {page["own_control_count"]} · 公共层 '+','.join(map(str,page['layers']))
         if not page['own_control_count']:note+=' · 原工程结构窗'
         cards.append(f'<article><h2>{title}</h2><p>{html.escape(note)}</p><a href="{html.escape(fn,quote=True)}"><img loading="lazy" src="{html.escape(fn,quote=True)}" alt="{title}"></a></article>')
-    gallery='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>离线预览</title><style>body{font:16px Microsoft YaHei,sans-serif;background:#edf4f9;color:#233748;margin:24px}header{max-width:1200px;margin:auto}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:20px}article{background:white;padding:16px;border:1px solid #a7bdcd}h2{font-size:22px;margin:0 0 8px}p{color:#5f7282;margin:0 0 12px}img{width:100%;display:block}a{color:#236fae}</style><header><h1>离线预览</h1><p>按实际原生字段递归合成公共窗口。点击各图查看完整尺寸。动态值均为占位；原工程无独立控件的结构窗保留原公共层组合。</p><p>离线字段渲染，非原厂截图。内部样式来自已证字段；趋势轴定位、报警不透明列定义与系统滚动条等绘制近似处已在渲染报告标记。此索引不代表GUI或运行验收。</p><p><a href="'+html.escape(Path(sheet).name,quote=True)+'">打开缩略总览</a> · <a href="离线渲染报告.json">读取字段与边界说明</a></p></header><main>'+''.join(cards)+'</main></html>'
-    (out/'全工程预览索引.html').write_text(gallery,'utf-8')
+    title = '指定状态离线预览' if runtime_preview else '离线预览'
+    visibility_note = '<p>已按变量值筛选可见条件。无法判断的控件保留绘制，具体原因见报告。</p>' if runtime_preview else ''
+    gallery='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>'+title+'</title><style>body{font:16px Microsoft YaHei,sans-serif;background:#edf4f9;color:#233748;margin:24px}header{max-width:1200px;margin:auto}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:20px}article{background:white;padding:16px;border:1px solid #a7bdcd}h2{font-size:22px;margin:0 0 8px}p{color:#5f7282;margin:0 0 12px}img{width:100%;display:block}a{color:#236fae}</style><header><h1>'+title+'</h1>'+visibility_note+'<p>按实际原生字段递归合成公共窗口。点击各图查看完整尺寸。动态值均为占位；原工程无独立控件的结构窗保留原公共层组合。</p><p>离线字段渲染，非原厂截图。内部样式来自已证字段；趋势轴定位、报警不透明列定义与系统滚动条等绘制近似处已在渲染报告标记。此索引不代表GUI或运行验收。</p><p><a href="'+html.escape(Path(sheet).name,quote=True)+'">打开缩略总览</a> · <a href="'+report_name+'">读取字段与边界说明</a></p></header><main>'+''.join(cards)+'</main></html>'
+    (out/gallery_name).write_text(gallery,'utf-8')
     return report
 
-if __name__=='__main__':
+
+def render_states(project, output, window_ids, states):
+    previews = []
+    for index, (source, values) in enumerate(states, 1):
+        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', source.stem)[:64].rstrip(' .') or '状态'
+        directory = output / f'{index:03d}_{name}'
+        report = render_project(project, directory, window_ids, runtime_values=values)
+        previews.append(dict(values_file=str(source), directory=directory.name,
+                             report=f'{directory.name}/{STATE_REPORT}', gallery=f'{directory.name}/{STATE_GALLERY}',
+                             window_count=report['window_count'],
+                             result_counts=report['runtime_visibility']['result_counts']))
+    index_file = output / '运行态预览索引.json'
+    summary = dict(preview_mode='runtime_visibility_batch', state_count=len(previews), states=previews)
+    dump(index_file, summary)
+    return dict(index=str(index_file), **summary)
+
+
+def main(argv=None):
     p=argparse.ArgumentParser(description='只读导出目录，按原生字段离线画出窗口；不打开数据库、不启动厂商程序。')
     p.add_argument('--export-dir',type=Path,required=True,help='run.ps1 inspect 的导出，或候选导出')
     p.add_argument('--full-dir',type=Path,help='取多语言表和图片的导出，默认与 --export-dir 相同')
@@ -570,8 +619,28 @@ if __name__=='__main__':
     p.add_argument('--windows',type=int,nargs='+',help='只画这些窗口号（公共层会一起合成）')
     p.add_argument('--active-map',type=Path,help='导航激活规则 JSON：[{"caption":"设备","windows":[2],"layer":1}, ...]')
     p.add_argument('--language-id',type=int,help='明确选择语言ID；省略时优先0，否则使用实际首个翻译')
-    a=p.parse_args()
+    p.add_argument('--runtime-values',type=Path,action='append',default=[],
+                   help='启用指定状态预览，可重复提供多个 JSON 对象文件，如 {"设备状态":2}')
+    a=p.parse_args(argv)
     if a.output.exists() and any(a.output.iterdir()):raise SystemExit('输出目录必须是新目录或空目录')
     rules=json.loads(a.active_map.read_text('utf-8-sig')) if a.active_map else []
-    r=render_project(Project(a.export_dir,a.full_dir,rules,a.windows,a.language_id),a.output,a.windows)
-    print(json.dumps(dict(windows=r['window_count'],contact_sheet=r['contact_sheet'],read_errors=r['read_errors'],assets=r['picture_assets_loaded'],language_table_loaded=r['language_table_loaded'],phase=r['phase']),ensure_ascii=False,indent=2))
+    states = []
+    for path in a.runtime_values:
+        try:
+            values = parse_runtime_values(path.read_text('utf-8-sig'))
+        except (OSError, ValueError) as error:
+            p.error(f'无法读取指定状态变量文件 {path}：{error}')
+        states.append((path, values))
+    project = Project(a.export_dir,a.full_dir,rules,a.windows,a.language_id)
+    if len(states) > 1:
+        print(json.dumps(render_states(project, a.output, a.windows, states),ensure_ascii=False,indent=2))
+        return
+    r=render_project(project,a.output,a.windows,runtime_values=states[0][1] if states else None)
+    summary = dict(windows=r['window_count'],contact_sheet=r['contact_sheet'],read_errors=r['read_errors'],assets=r['picture_assets_loaded'],language_table_loaded=r['language_table_loaded'],phase=r['phase'])
+    if states:
+        summary.update(preview_mode=r['preview_mode'], report=str(a.output/STATE_REPORT))
+    print(json.dumps(summary,ensure_ascii=False,indent=2))
+
+
+if __name__=='__main__':
+    main()

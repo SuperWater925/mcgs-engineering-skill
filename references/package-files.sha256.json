@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "self_excluded": true,
-  "file_count": 656,
-  "descriptor_sha256": "37d40f8f2490e89ad85ec70f5a8d77aca12d1596edb8ae1f93fe6c7d68073219",
+  "file_count": 661,
+  "descriptor_sha256": "fdbaea247411f0423a64d52b7cb1357d161ca51151bee21ad3de3fc3d507b5eb",
   "files": [
     {
       "file": ".gitattributes",
@@ -116,18 +116,18 @@
     },
     {
       "file": "assets/pro-3.5-cli/scripts/control_factory.py",
-      "bytes": 41454,
-      "sha256": "d40ab9ed07c63901fd8e8593079021f70622fecab1d0d5b144d88c473a787db2"
+      "bytes": 41902,
+      "sha256": "0ec01ad0fdb114134bd315f4a94d799e765d8cd0a5ecb7db9333026284923f60"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/database.ps1",
-      "bytes": 23607,
-      "sha256": "09d8008e9a87d0c6d69ed584290f2c9b75383cc67fddacbf4c3ebe5ee7ed0a7f"
+      "bytes": 28118,
+      "sha256": "b5eaf388b11c977cfe5e621b5f5f3610047982fb59f5403c4d365279585d9e62"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/mcgs_file.py",
-      "bytes": 57581,
-      "sha256": "6ea29c87feb728067968018c5b4981d7f149f4b5e345f65f138e93b587465ff6"
+      "bytes": 61201,
+      "sha256": "849f6e59fd7d531886aecff58fb4b1611411406df709c9129461e0aa1379bd1a"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/native_format.py",
@@ -138,6 +138,11 @@
       "file": "assets/pro-3.5-cli/scripts/offline_alarm.py",
       "bytes": 11607,
       "sha256": "95bb16c54a24352afa3b9bea0cea818e2ddd707c879c643b225549d0e4e301c2"
+    },
+    {
+      "file": "assets/pro-3.5-cli/scripts/offline_devices.py",
+      "bytes": 16716,
+      "sha256": "291bc61a2ac52a92a8697977b817ed03a32333cc358284d4b4fe6edb33cb908e"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/offline_group_moves.py",
@@ -2481,8 +2486,8 @@
     },
     {
       "file": "CHANGELOG.md",
-      "bytes": 37517,
-      "sha256": "af107f38e6746bcfba864614e4f3e39e940e701f9d83db46d6fe3d65b7996e02"
+      "bytes": 38209,
+      "sha256": "5c02a268e745c6c71a41da9c35e46f611205985fcfe6e3b7f7145ddfbaf732db"
     },
     {
       "file": "CONTRIBUTING.md",
@@ -2551,8 +2556,8 @@
     },
     {
       "file": "references/database-and-transactions.md",
-      "bytes": 10019,
-      "sha256": "3e402a71ed4a2270c721bed9e72af46191dabefbcc9efcd536fc303cdc8e3ed7"
+      "bytes": 12388,
+      "sha256": "017c8f25bc4acb4f4f94fae3987aa510198f80bfe4f212fce6d1d990c55e2f21"
     },
     {
       "file": "references/device-variables.md",
@@ -2601,8 +2606,8 @@
     },
     {
       "file": "references/native-ui.md",
-      "bytes": 10087,
-      "sha256": "33b59624dee69ba2f0d50ada4c1fa03925fd1c8dc63bd1a67025a90371a00006"
+      "bytes": 11498,
+      "sha256": "d8360f912c7b45e4a93ad69b170b6dc3c5c5ac7a72e8d10985a723d1f27e2ab3"
     },
     {
       "file": "references/offline-animation-edits.md",
@@ -2611,8 +2616,8 @@
     },
     {
       "file": "references/offline-factories.md",
-      "bytes": 37479,
-      "sha256": "bd0ef9c953a846ccb429c6a407d4c2980b645828242792623b194bea8c35dc67"
+      "bytes": 38017,
+      "sha256": "cdf9cbaf9752b204d30d3b1ffa1a4a2d4cb5eed72ec8e0f708bebab922c2aa4a"
     },
     {
       "file": "references/offline-parity-validation.json",
@@ -2831,8 +2836,8 @@
     },
     {
       "file": "references/ui-tools.md",
-      "bytes": 9265,
-      "sha256": "d3801deb17d8af019c0b880fb456bf3e3ee9981ad3219c9c5ac27f4707d31475"
+      "bytes": 9430,
+      "sha256": "9bcc7a0712fcd7865f36737a6033c0cccc094fb5d3d409e7db92a049a0a9428b"
     },
     {
       "file": "references/unified-validation.md",
@@ -2851,8 +2856,8 @@
     },
     {
       "file": "run.ps1",
-      "bytes": 7727,
-      "sha256": "e80b26cb59fb079e68e062286dc5d323c02f1a8e45b00befc218e4e6b88da22a"
+      "bytes": 7744,
+      "sha256": "fe38578fb08892acf02f79a8ca70d39847eb0fc44fedf375f4a5ed8efa64f601"
     },
     {
       "file": "scripts/ace-runtime.ps1",
@@ -2946,8 +2951,8 @@
     },
     {
       "file": "scripts/native/mcs_button_control.py",
-      "bytes": 14119,
-      "sha256": "7a34245ac33f60f19f87890c57c461ae5c0b44a2be87158bb746565e6fff2ee1"
+      "bytes": 15487,
+      "sha256": "bad1e73bbfd252458d254ee072ca5dfb6b22cacbd4aba3e727f8539da1bed2e3"
     },
     {
       "file": "scripts/native/mcs_file_browser.py",
@@ -3135,6 +3140,11 @@
       "sha256": "8daa73da1f4b8203413e5d947925d8bc21baaedc05cd6564b2c7e43384ab5d80"
     },
     {
+      "file": "scripts/test_offline_devices.py",
+      "bytes": 13303,
+      "sha256": "c8011f137053534f8dce23d50e99b4ef50eec1ae5d756fda34a7221eff6b12a9"
+    },
+    {
       "file": "scripts/test_offline_group_moves.py",
       "bytes": 3124,
       "sha256": "b9a3c6c5e227ae1cde296ccdf840a14f30e9bf02c31601ca011d443490785d65"
@@ -3145,9 +3155,19 @@
       "sha256": "782ee740515ac902124721a0a49a39e7f33ee1dcf170296cde2eb4182a9b57d8"
     },
     {
+      "file": "scripts/test_offline_preview.py",
+      "bytes": 10713,
+      "sha256": "ae5d0838677f420df2c63f13f47382ffe40d5e2bdf4fb66f1a1931997f52aeef"
+    },
+    {
       "file": "scripts/test_offline_program_recipe.py",
       "bytes": 61282,
       "sha256": "4c634561450fc9e1cce4b460d4c88ad825a305ef91d6df7692595614299d7f80"
+    },
+    {
+      "file": "scripts/test_offline_standard_button_actions.py",
+      "bytes": 2726,
+      "sha256": "c3e65220bcec844f1415aee319eaf085f0c464833a8fdf005fc6ecf514e8dd70"
     },
     {
       "file": "scripts/test_offline_structure.py",
@@ -3236,8 +3256,13 @@
     },
     {
       "file": "SKILL.md",
-      "bytes": 24006,
-      "sha256": "40d3133d6a57d0837c8fff91997ad8eb1a330657b76ba69ecffc285ba20ac7f6"
+      "bytes": 24352,
+      "sha256": "c36a422afe3eebff51c919768d0d735af069fa87c0bb831b35c6d8a3974ae263"
+    },
+    {
+      "file": "tools/mcgs_preview_visibility.py",
+      "bytes": 3739,
+      "sha256": "6e0f1c804f4a02b03ac61edff0596bc82f877b27e7efade82029897566a1ff64"
     },
     {
       "file": "tools/mcgs_ui.py",
@@ -3281,8 +3306,8 @@
     },
     {
       "file": "tools/离线预览.py",
-      "bytes": 49965,
-      "sha256": "a6df6d78fe1cf116df692d4925520e403597c49cccfd07f7417aeae06751f9d3"
+      "bytes": 53859,
+      "sha256": "4e47a7da3db51a3094918074bae8f6d885247678a941b8a71d370614810cba6e"
     }
   ]
 }

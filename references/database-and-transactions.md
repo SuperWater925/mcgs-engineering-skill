@@ -25,6 +25,40 @@ pwsh -NoProfile -File .\run.ps1 compare -Left 'D:\验收\before.json' -Right 'D:
 
 `snapshot`使用`Open/Read/FileShare.ReadWrite|Delete`，校验复制前/后/副本SHA、大小和mtime。若附带配方根目录，逐文件保全并复核文件名集及最终哈希，产生`.snapshot.json`。这是稳定共享复制，跨工程与配方的原子事务快照并未保证；变化即报错，不能拿失败快照继续写。不要把正在被原厂改写的活文件当作固定基线。
 
+### 设备窗口只读诊断
+
+```powershell
+pwsh -NoProfile -File .\run.ps1 device-inspect --source <工程.MCP或.MCS>
+pwsh -NoProfile -File .\run.ps1 device-inspect --source <工程.MCP或.MCS> --channels-csv <新目录/channels.csv>
+```
+
+JSON 按 `WndDevice` 窗口记录列出原始 BLOB 和解封归档的 SHA-256。整表指纹 `wnd_device_table_sha256` 覆盖完整模式、索引与各列值，规范化排序后计算 SHA-256，保留重复行和列顺序。受支持的结构返回父子路径、原生类型、驱动身份和路径、已识别的属性及通道状态。只有已识别的通道表才提供准确计数和列值。未知窗口与未知设备通道分别列出，未知计数为 `null`，报告 `complete:false`。
+
+CSV 包含窗口、设备完整路径和通道字段的列定义。当前实测归档的通道为空或尚未识别，导出只有列标题，未知通道保留在 JSON 诊断中。驱动路径按归档中的实测字段返回，无法取得时为 `null`。输出文件须放在新的输出目录内，目录的上一级须存在。CSV 使用统一的引号转义。Pro 已验证的在线设备操作按[原生工程入口](pro-native-engineering.md)的实际驱动范围执行。
+
+### Stu 单一空串口父设备的波特率
+
+`edit` 可在独立输出目录创建副本，将已识别的 Stu 通用串口父设备在 9600 与 19200 之间切换。规格使用本次 `device-inspect` 返回的源文件和整表 SHA-256，以及实际窗口号、设备完整路径与当前波特率。
+
+```json
+{
+  "source_sha256": "<源文件 SHA-256>",
+  "stu_serial_baud_rate": {
+    "wnd_device_table_sha256": "<WndDevice 整表 SHA-256>",
+    "window_id": 1,
+    "device_path": ["通用父设备_串口0"],
+    "before": 9600,
+    "after": 19200
+  }
+}
+```
+
+```powershell
+pwsh -NoProfile -File .\run.ps1 edit --source <原工程.MCS> --spec <串口规格.json> --output <新目录/串口结果.MCS>
+```
+
+只接受单个设备窗口中的唯一空串口父设备，端口为 1，8 数据位、1 停止位、无校验，无子设备和通道，无 DDE 连接记录。写入只更新 `WndDevice` 的波特率字段。事务校验出入 BLOB，并核对全部表后再交付。此规格应单独提交。Pro 新增或替换设备、信捷 XD 私有配置和通道导入仍需对应原厂保存件、回环和数据绑定证据。
+
 ### 现成策略源码补丁
 
 从最新安全导出生成两个候选BLOB。策略名必须精确命中一个已有策略；默认只接单脚本策略，多动作策略须用`--action-path R,C,A`明确选择已有程序节点。源文件是UTF-8，保留其实际换行。此工具不是MCGS编译器。

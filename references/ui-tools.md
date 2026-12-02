@@ -50,7 +50,7 @@ Pro 变量由实际 ObjData 适配器读取，窗口/策略按真实明文或 MC
 ## tools/离线预览.py
 
 ```text
-python tools/离线预览.py --export-dir <导出或候选导出> --output <新目录> [--windows 1 2] [--active-map 规则.json] [--full-dir <另一份导出>]
+python tools/离线预览.py --export-dir <导出或候选导出> --output <新目录> [--windows 1 2] [--active-map 规则.json] [--full-dir <另一份导出>] [--runtime-values 状态.json ...]
 ```
 
 按原生字段画每个窗口，递归合成公共窗口（底板、侧栏），输出每窗PNG、缩略总览、`离线渲染报告.json`和`全工程预览索引.html`。动态值画成“—”占位。
@@ -61,7 +61,7 @@ python tools/离线预览.py --export-dir <导出或候选导出> --output <新�
 - `--full-dir`：旧导出不含多语言表时，指向一份含MCGSLINGUIST的导出。报告里`language_table_loaded`为false时，用多语言token的文字会画成“资源 N”。
 
 与原厂运行时已知不一致：
-- 不认可见条件：同位叠放的几种状态全部叠出来，运行时只显示条件成立的那一个。
+- 默认静态图绘制所有同位状态。可重复传入 `--runtime-values` 启用[按变量值预览](native-ui.md#按变量状态离线预览)，对能够求值的可见条件过滤隐藏控件，其余控件保留绘制并报告原因。
 - 0x5028多态按钮的common画笔（边线）不画，与原厂运行时一致；0x502a未经实机确认，照旧画。
 - 字形、行距、系统3D边框和滚动条是近似；报告`opaque_internals`列出近似之处。
 - 预览图不是原厂截图，不能当运行验收。

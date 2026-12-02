@@ -1,5 +1,6 @@
 """Native McgsStu and McgsPro editing; software releases are recorded, structural codecs decide support."""
 import argparse
+from contextlib import nullcontext
 import copy
 import hashlib
 import json
@@ -288,6 +289,7 @@ def create_data(spec,family='Pro',*,pending_event_generation=None):
 def inspect_controls(records):
     from control_factory import GroupArchive
     from animation_edits import CLICK_PAGE_CONTROL_TYPES, inspect_items
+    from mcs_button_control import ButtonArchive
     from 原生界面样式 import CommonEnvelope
     from 原生趋势样式 import HISTORY_CURVE_TYPE, history_curve_configuration, history_curve_pens
     from 当前存盘浏览样式 import SAVED_DATA_TYPE, saved_data_style
@@ -299,6 +301,13 @@ def inspect_controls(records):
             props=f.common(b);c.update(name=props['name'],bounds=props['bounds'])
             if kind==0x5008 and f.u32(b,props['name_end'])==12:
                 c['text']=f.string(b,props['name_end']+14)[0]
+            if kind == 0x5027:
+                try:
+                    common = CommonEnvelope.parse(record(kind, b))
+                    button = ButtonArchive.parse(common.project_without_animations())
+                    c['button_data_object_action'] = button.data_object_action_slot()
+                except (ValueError, UnicodeError, struct.error) as error:
+                    c['button_data_object_action_unavailable'] = str(error)
             if kind in CONTROL_CLICK_TYPES:
                 try:
                     _, _, event = control_click_event(record(kind, b))
@@ -798,8 +807,15 @@ def write_project(output,spec,source=None,*,batch_plan=None):
     suffix=Path(output).suffix.lower()
     if suffix not in ('.mcp','.mcs'):
         raise ValueError('Expected a new native .mcs or .mcp output')
-    output=ensure_output(output,suffix)
-    with tempfile.TemporaryDirectory(prefix='.mcgs-create-',dir=output.parent) as workspace:
+    if 'stu_serial_baud_rate' in spec:
+        from offline_devices import new_device_output
+
+        if not source or batch_plan is not None or set(spec)!={'source_sha256','stu_serial_baud_rate'}:
+            raise ValueError('Stu serial baud editing requires a source and a standalone specification')
+        destination=new_device_output(output,'.mcs')
+    else:
+        destination=nullcontext(ensure_output(output,suffix))
+    with destination as output, tempfile.TemporaryDirectory(prefix='.mcgs-create-',dir=output.parent) as workspace:
         candidate=Path(workspace)/output.name
         options={'batch_plan':batch_plan} if batch_plan is not None else {}
         result=_build_candidate(candidate,spec,source,**options)
@@ -814,11 +830,15 @@ def write_project(output,spec,source=None,*,batch_plan=None):
 
 def _build_candidate(output,spec,source,*,batch_plan=None):
     batch_result=None
+    serial_result=None
     pending_event_generation=[]
     if source:
         source=Path(source).resolve()
         before_sha=sha(source)
-        if before_sha!=spec.get('source_sha256'):raise ValueError('Source SHA256 mismatch')
+        expected_sha=spec.get('source_sha256')
+        if 'stu_serial_baud_rate' in spec and isinstance(expected_sha,str):
+            expected_sha=expected_sha.lower()
+        if before_sha!=expected_sha:raise ValueError('Source SHA256 mismatch')
         before=read(source)
         family=project_family(before)
         if output.suffix.lower()!={'Stu':'.mcs','Pro':'.mcp'}[family]:
@@ -829,11 +849,23 @@ def _build_candidate(output,spec,source,*,batch_plan=None):
             if str(scripts) not in sys.path:sys.path.insert(0,str(scripts))
             from native_tool import apply_project_batch
             batch_result=apply_project_batch(after,before_sha,family,batch_plan)
-        after=edit_data(after,spec,pending_event_generation=pending_event_generation)
+        if 'stu_serial_baud_rate' in spec:
+            from offline_devices import stage_stu_serial_baud_rate, wnd_device_table_sha256
+
+            serial_result=stage_stu_serial_baud_rate(after,spec['stu_serial_baud_rate'],family)
+        else:
+            after=edit_data(after,spec,pending_event_generation=pending_event_generation)
         if sha(source)!=before_sha:raise ValueError('Source changed while planning')
         with source.open('rb') as src,output.open('xb') as dst:shutil.copyfileobj(src,dst)
         if sha(output)!=before_sha:raise ValueError('Copied source differs before transaction')
         changes=[]
+        if serial_result is not None:
+            row,=after['WndDevice']['rows']
+            changes.append({'action':'replace-stu-serial-baud','table':'WndDevice','id':serial_result['window_id'],
+                            'window_name':serial_result['window_name'],
+                            'before_blob_sha256':serial_result['before_blob_sha256'],
+                            'after_blob_sha256':serial_result['after_blob_sha256'],
+                            'values':{'lbObjects':row['lbObjects']}})
         removals=[]
         picture_renumbers=[]
         trigger_kinds={2:'loop',3:'user',4:'event'}
@@ -844,6 +876,8 @@ def _build_candidate(output,spec,source,*,batch_plan=None):
             ident=page.get('id',next_id);new_page_templates[ident]=page['template_page_id']
             existing_ids.add(ident);next_id=max(existing_ids)+1
         for table,new in after.items():
+            if serial_result is not None and table=='WndDevice':
+                continue
             key={'System':'iID','WndUser':'iID','WndControl':'iID','Stgy':'iStgyID','Trigger':'iID'}.get(table)
             old_rows={row[key]:row for row in before[table]['rows']} if key else None
             if not key:
@@ -905,7 +939,12 @@ def _build_candidate(output,spec,source,*,batch_plan=None):
                           pending_event_generation=pending_event_generation)
         db({'action':'create','path':str(output),'seed':after})
     actual=read(output)
-    if canonical(actual)!=canonical(after):
+    if serial_result is None:
+        readback_matches=canonical(actual)==canonical(after)
+    else:
+        readback_matches=actual.keys()==after.keys() and all(
+            wnd_device_table_sha256(actual[name])==wnd_device_table_sha256(after[name]) for name in after)
+    if not readback_matches:
         raise ValueError('Output full-table readback mismatch; candidate is not accepted')
     if source and sha(source)!=before_sha:raise ValueError('Original changed; candidate is not accepted')
     result={'status':'file_readback_passed','output':str(output),'sha256':sha(output),
@@ -913,6 +952,7 @@ def _build_candidate(output,spec,source,*,batch_plan=None):
             'pages':len(actual['WndUser']['rows']),'host_validation':'pending','physically_tested':False}
     if batch_result is not None:result['bounded_batch']=batch_result
     if pending_event_generation:result['pending_original_event_generation']=pending_event_generation
+    if serial_result is not None:result['stu_serial_baud_rate']=serial_result
     return result
 
 
@@ -923,12 +963,17 @@ def main():
     doctor=sub.add_parser('doctor');doctor.add_argument('--workdir',default='.')
     demo=sub.add_parser('demo');demo.add_argument('--directory',required=True)
     view=sub.add_parser('inspect');view.add_argument('source')
+    devices=sub.add_parser('device-inspect', help='Read WndDevice archives; export recognized channels as CSV')
+    devices.add_argument('--source',required=True)
+    devices.add_argument('--channels-csv',help='CSV filename in a new directory with an existing parent')
     for cmd in ('create','edit'):
         help_text=('Create a Stu (.mcs) or Pro (.mcp) project from variables/pages; --template uses the edit schema'
                    if cmd=='create' else 'Edit a new copy using source_sha256 and variables/pages/add_variables/add_pages')
         p=sub.add_parser(cmd,description=help_text)
         p.add_argument('--spec',required=True,help='JSON project specification')
-        p.add_argument('--output',required=True,help='New filename in an existing directory')
+        output_help=('New filename; Stu serial baud edits require a new output directory'
+                     if cmd=='edit' else 'New filename in an existing directory')
+        p.add_argument('--output',required=True,help=output_help)
         if cmd=='edit':
             p.add_argument('--source',required=True)
             p.add_argument('--batch-plan',help='Apply the bounded batch-edit plan before the structural edit in one copy')
@@ -966,8 +1011,24 @@ def main():
         (folder/'results.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
     elif args.command=='inspect':
         result=inspect_data(read(args.source));result['source_sha256']=sha(args.source)
+    elif args.command=='device-inspect':
+        from offline_devices import inspect_devices, export_device_channels, new_device_output
+
+        source_sha256=sha(args.source)
+        data=read(args.source)
+        family=project_family(data)
+        result=inspect_devices(data,family)
+        if sha(args.source)!=source_sha256:
+            raise ValueError('Project changed during device inspection; retry from a stable copy')
+        result.update(project_family=family,project_version=project_version(data),source_sha256=source_sha256,
+                      source_unchanged=True)
+        if args.channels_csv:
+            with new_device_output(args.channels_csv,'.csv') as output:
+                result['csv_export']=export_device_channels(result,output)
     else:
         spec=json.loads(Path(args.spec).read_text(encoding='utf-8-sig'))
+        if args.command!='edit' and 'stu_serial_baud_rate' in spec:
+            raise ValueError('Stu serial baud editing uses the edit command')
         template=getattr(args,'template',None)
         result=write_project(args.output,spec,getattr(args,'source',None) or template,
                              batch_plan=getattr(args,'batch_plan',None))

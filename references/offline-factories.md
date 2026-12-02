@@ -12,7 +12,9 @@
 
 共同必需字段为 `type/name/bounds`，bounds 是 `[左,上,右,下]`。绑定使用当前工程真实变量；数字类接布尔/数值，字符类接字符串，工具同步原生名称/ID/类型并清实际改变的缓存。`caption` 为按钮文案，`text` 保留兼容；样式为适用类别的 `fill/border/text_color/font/alignment/unit/decimals`，字体规格依离线 codec，不是在线 FontValue。单位通过原组件字段写入，不能再叠重复单位。
 
-`visible_when` 只操作已支持的原生可见动画结构；原来其它动画保留，未覆盖的组合报告具体结构缺口，不删动画通过。预览不执行条件、脚本和实际运行值。
+`visible_when` 只操作已支持的原生可见动画结构，保留其他动画。未覆盖的组合报告具体结构缺口。默认预览绘制全量布局，指定变量值时可[预览简单可见条件](native-ui.md#按变量状态离线预览)。
+
+标准按钮第 7 槽可用 `python assets/pro-3.5-cli/scripts/mcgs_file.py inspect <工程文件>` 核对。已识别的归档在 `button_data_object_action` 中分别返回按下、松开及旧版动作数组中的原始字段。无法读取时返回 `button_data_object_action_unavailable`。五种原生数据对象操作仍需各自的原厂保存及重开证据，`create` 和 `edit` 会在生成副本前拒绝 `data_object_action`。现有按下和松开源码字段继续适用。
 
 显式 `clone_from={page_id,path,name,kind,sha256}` 才继承当前工程模板业务。page_id＋完整组内 path＋名称＋类型＋payload SHA 同时定位，不能只靠控件名。所有未请求字段、源码、条件保持；克隆输入框后若显式转显示模式，只更改明确的只读字段。
 

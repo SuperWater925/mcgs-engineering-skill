@@ -342,6 +342,34 @@ class ButtonArchive:
         result.payload = self.to_bytes()
         return result
 
+    def data_object_action_slot(self):
+        """Report the archived slot fields without interpreting operation modes."""
+        slot = 7
+        properties = self.metadata.properties
+        arrays = (properties.flags_down, properties.texts_down, properties.ids_down,
+                  properties.flags_up, properties.texts_up, properties.ids_up,
+                  self.action_modes, self.action_texts, self.action_ids)
+        if any(len(array.items) != slot + 1 for array in arrays):
+            raise FormatError("Expected eight entries in each standard-button action array")
+        return {
+            "slot_index": slot,
+            "down": {
+                "flags_raw_uint32": properties.flags_down.items[slot],
+                "text": properties.texts_down.items[slot].value,
+                "id_raw_uint32": properties.ids_down.items[slot],
+            },
+            "up": {
+                "flags_raw_uint32": properties.flags_up.items[slot],
+                "text": properties.texts_up.items[slot].value,
+                "id_raw_uint32": properties.ids_up.items[slot],
+            },
+            "legacy": {
+                "mode_raw_uint32": self.action_modes.items[slot],
+                "text": self.action_texts.items[slot].value,
+                "id_raw_uint32": self.action_ids.items[slot],
+            },
+        }
+
     def summary(self):
         return dict(name=self.name.value, rect=list(self.rect), caption=self.caption.value,
                     modern_caption=self.metadata.properties.caption.value,

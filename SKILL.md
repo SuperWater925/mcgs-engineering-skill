@@ -91,7 +91,8 @@ Pro 和 Stu 画面使用对应原生入口的 `page-view-open` 激活，以实�
 | 已有图库资源 | `resources`，原生 VECT 子元件与已识别光栅内容 | 同左；可合入 `batch-edit` 共用一次提交 |
 | 动画列表 | `audit` 读取，`controls` 支持可见条件、已证字段及可编辑列表的增删重排 | 同左 |
 | 从当前模板新增/克隆窗口、页面事件 | `new_window/clone_window`、`new-window` 事务 | 同左；JSON `add_pages` 及 `events` 也已接入 |
-| 模板控件、批量样式、离线预览与文字检查 | 共享 `tools/` | 按 Pro 变量及真实归档适配，保留未知内容 |
+| 模板控件、批量样式、离线预览与文字检查 | 共享 `tools/`；可按指定变量值预览已识别的可见条件 | 同左 |
+| 设备窗口归档 | `device-inspect` 读取已识别的设备树和指纹；`edit` 可在新副本切换已识别的空串口父设备波特率 | 支持只读诊断；覆盖范围见[设备窗口](references/database-and-transactions.md#设备窗口只读诊断) |
 | 历史输入框嵌套长度修复 | `normalize-inputs`，独立主副本精确匹配 | 同左；正常工程无需修复 |
 
 新增按钮和页面的规格、共享工具及新建/克隆的业务区别见[离线控件与页面工厂](references/offline-factories.md)。Pro 普通新增控件使用无旧动作、无旧绑定的模板；显式 `clone_from` / `clone_button` 继承既有控件业务，`clone_window` 继承原控件与事件。`new_window` 未指定的事件参数沿用模板，需空事件时显式给空文本。不能把修改已有按钮的记录当成新增按钮验收。
@@ -127,7 +128,7 @@ Pro 和 Stu 画面使用对应原生入口的 `page-view-open` 激活，以实�
 - 离线页面、样式、缓存、动画、组与原厂效果：[原生界面](references/native-ui.md)。
 - Stu / Pro 离线动画与 Pro 在线动画：[离线列表](references/offline-animation-edits.md) · [在线计划](references/pro-animation-editing.md)。
 - 现成控件、策略与配方命令及规格：[有界修改](references/bounded-edits.md)。
-- 配方和预览：[配方](references/recipes-and-preview.md)。
+- [按变量状态离线预览](references/native-ui.md#按变量状态离线预览)和[配方曲线](references/recipes-and-preview.md)。
 - PLC 供数、驱动类型码：[PLC 合同](references/plc-handoff.md)。
 - 统计与 CSV：[统计导出](references/statistics-and-export.md)。
 

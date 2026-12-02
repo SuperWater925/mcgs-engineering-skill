@@ -141,7 +141,7 @@ if($args.Count -gt 0 -and $args[0] -in @('audit','controls','resources','strateg
  & $python -B -X utf8 (Join-Path $PSScriptRoot 'scripts/native_tool.py') @args
  exit $LASTEXITCODE
 }
-if($args.Count -gt 0 -and $args[0] -in @('create','edit','demo')){
+if($args.Count -gt 0 -and $args[0] -in @('create','edit','demo','device-inspect')){
  $python=if($env:MCGS_PYTHON){$env:MCGS_PYTHON}else{(Get-Command python -ErrorAction Stop).Source}
  $env:MCGS_PWSH=(Get-Process -Id $PID).Path
  & $python -B -X utf8 (Join-Path $PSScriptRoot 'assets/pro-3.5-cli/scripts/mcgs_file.py') @args
