@@ -16,14 +16,18 @@ _DRIVER_PREFIX_SHA256 = "724a854621383c50c2089724efe437275afc59301fbd182ca3c6e46
 _DRIVER_SUFFIX = bytes.fromhex("7800000078000000780000007800")
 _STOCK_CHANNELS_SHA256 = "0daa9ed236282bc2129055ba569367baf866bbbfe837c40821db671625adffe9"
 _UNBOUND = 0xffffffff
+# XD 7.009 documents decimal M and D addresses through 20479. A 32-bit
+# D value needs the following register as well.
+_MD_ADDRESSES = range(20480)
+_D_32BIT_STARTS = range(20479)
 # Original CSV labels paired with the complete fields following the address.
 _CHANNEL_PROFILES = {
-    (0, 0, 20, 0, 0, 0, 1): ("M继电器", "NULL", "INTEGER", {0: range(1, 9), 2: (20,)}),
+    (0, 0, 20, 0, 0, 0, 1): ("M继电器", "NULL", "INTEGER", {0: _MD_ADDRESSES, 2: _MD_ADDRESSES}),
     (0, 0, 20, 0, 0, 2, 1): ("Y继电器", "NULL", "INTEGER", {2: (27,)}),
-    (2, 0, 0, 0, 0, 14, 2): ("D寄存器", "通道的第00位", "INTEGER", {2: (0,)}),
-    (2, 0, 84, 0, 0, 14, 2): ("D寄存器", "16位 有符号二进制", "SINGLE", {2: (100,)}),
-    (2, 0, 89, 0, 0, 14, 2): ("D寄存器", "32位 浮点数", "SINGLE", {2: (200,)}),
-    (2, 0, 87, 0, 0, 14, 2): ("D寄存器", "32位 有符号二进制", "SINGLE", {2: (300,)}),
+    (2, 0, 0, 0, 0, 14, 2): ("D寄存器", "通道的第00位", "INTEGER", {2: _MD_ADDRESSES}),
+    (2, 0, 84, 0, 0, 14, 2): ("D寄存器", "16位 有符号二进制", "SINGLE", {2: _MD_ADDRESSES}),
+    (2, 0, 89, 0, 0, 14, 2): ("D寄存器", "32位 浮点数", "SINGLE", {2: _D_32BIT_STARTS}),
+    (2, 0, 87, 0, 0, 14, 2): ("D寄存器", "32位 有符号二进制", "SINGLE", {2: _D_32BIT_STARTS}),
 }
 # Y27 uses a separate native address. Only the original pair is verified.
 _Y_ADDRESS = (24599, 27)
@@ -92,13 +96,16 @@ def read_channel_tables(reader):
         if profile is None or access not in profile[3]:
             unsupported.append({"channel_index": index, "reason": "Unrecognized XD channel register, type or access layout"})
             continue
-        register_name, data_type_text, variable_type_text, _ = profile
+        register_name, data_type_text, variable_type_text, allowed_addresses = profile
         if register_name == "Y继电器":
             if (address, displayed_address) != _Y_ADDRESS:
                 unsupported.append({"channel_index": index, "reason": "Unverified XD Y relay address pair"})
                 continue
         elif address != displayed_address:
             raise ValueError("XD driver mirrored address differs")
+        elif displayed_address not in allowed_addresses[access]:
+            unsupported.append({"channel_index": index, "reason": "XD channel address is outside the verified range"})
+            continue
         channels.append({
             "channel_index": index, "channel_name": label, "variable_name": variable,
             "variable_id": None if variable_id == _UNBOUND else variable_id,

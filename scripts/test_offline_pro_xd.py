@@ -43,7 +43,7 @@ def archive(rows, *, materialized=True):
     return STATUS + bindings + struct.pack("<H", len(payload)) + payload
 
 
-def oem_csv(*, processing="", variable="ProbeWordIn", version="7.009", profiles=()):
+def oem_csv(*, processing="", variable="ProbeWordIn", version="7.009", profiles=(), access="读写"):
     stream = StringIO(newline="")
     writer = csv.writer(stream, lineterminator="\r\n")
     writer.writerows([["组态设备名称:设备0"], [f"驱动库文件路径:{DEVICE['driver_path']}"],
@@ -53,7 +53,7 @@ def oem_csv(*, processing="", variable="ProbeWordIn", version="7.009", profiles=
     ]])
     writer.writerow([0, "", "INTEGER", M[0], "只读", "M继电器", "NULL", 1, "", 1, ""])
     rows = profiles or [(variable, "INTEGER", D[0], "D寄存器", "通道的第00位", 0)]
-    writer.writerows([index, name, var_type, label, "读写", register, data_type, address, "", 1, processing]
+    writer.writerows([index, name, var_type, label, access, register, data_type, address, "", 1, processing]
                      for index, (name, var_type, label, register, data_type, address) in enumerate(rows, 1))
     return stream.getvalue().encode("gbk")
 
@@ -97,7 +97,7 @@ class OriginalXdChannelTests(unittest.TestCase):
         self.assertEqual([row["address"] for row in channels[1:]], ["20", "27", "0", "100", "200", "300"])
         self.assertEqual([row["variable_id"] for row in channels[1:]], [4, 5, 6, 7, 9, 8])
 
-        for profile, bad_address in ((profiles[0], 4294967295), (profiles[1], 28), (profiles[2], 1)):
+        for profile, bad_address in ((profiles[0], 4294967295), (profiles[1], 28), (profiles[1], 77), (profiles[2], 20480)):
             with self.subTest(profile=profile), self.assertRaisesRegex(ValueError, "unverified address"):
                 xd.serialize_oem_channels(self.stock, oem_csv(profiles=[(*profile[:-1], bad_address)]), DEVICE, identities)
         with self.assertRaisesRegex(ValueError, "duplicates"):
@@ -105,6 +105,68 @@ class OriginalXdChannelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicates"):
             conflicting_label = (*profiles[1][:2], M20[0], *profiles[1][3:])
             xd.serialize_oem_channels(self.stock, oem_csv(profiles=[profiles[0], conflicting_label]), DEVICE, identities)
+
+    def test_decimal_m_and_d_ranges_roundtrip_at_low_mid_and_upper_addresses(self):
+        profiles = (
+            (M20, "M", "M继电器", "INTEGER", "NULL", (0, 21, 100, 20479)),
+            (D, "D", "D寄存器", "INTEGER", "通道的第00位", (0, 1, 10, 20479)),
+            (D_WORD, "DWB", "D寄存器", "SINGLE", "16位 有符号二进制", (0, 102, 500, 20479)),
+            (D_FLOAT, "DDF", "D寄存器", "SINGLE", "32位 浮点数", (0, 202, 203, 20478)),
+            (D_DWORD, "DDB", "D寄存器", "SINGLE", "32位 有符号二进制", (0, 302, 701, 20478)),
+        )
+        for record, prefix, register, variable_type, data_type, addresses in profiles:
+            _, variable, variable_id, native_kind, words, tail = record
+            access_modes = (("只读", 0), ("读写", 2)) if register == "M继电器" else (("读写", 2),)
+            for access_text, access_code in access_modes:
+                for address in addresses:
+                    with self.subTest(prefix=prefix, access=access_text, address=address):
+                        label = f"{access_text}{prefix}{address:04d}"
+                        if prefix == "D":
+                            label += ".00"
+                        original_csv = oem_csv(access=access_text, profiles=[
+                            (variable, variable_type, label, register, data_type, address),
+                        ])
+                        actual, count = xd.serialize_oem_channels(
+                            self.stock, original_csv, DEVICE, [(variable_id, variable, native_kind)],
+                        )
+                        expected = (label, variable, variable_id, native_kind,
+                                    (access_code, words[1], address, *words[3:]), (tail[0], address))
+                        self.assertEqual((count, actual), (2, archive([M, expected])))
+                        _, channels, unsupported, _ = xd.read_channel_tables(Reader(actual))
+                        self.assertEqual(unsupported, [])
+                        self.assertEqual((channels[1]["address"], channels[1]["access"], channels[1]["variable_id"]),
+                                         (str(address), access_text, variable_id))
+
+    def test_address_overflow_width_and_unverified_modes_fail_closed(self):
+        boundary_profiles = (
+            (M20, "INTEGER", "M继电器", "NULL", 20480),
+            (D, "INTEGER", "D寄存器", "通道的第00位", 20480),
+            (D_WORD, "SINGLE", "D寄存器", "16位 有符号二进制", 20480),
+            (D_FLOAT, "SINGLE", "D寄存器", "32位 浮点数", 20479),
+            (D_DWORD, "SINGLE", "D寄存器", "32位 有符号二进制", 20479),
+        )
+        for record, variable_type, register, data_type, address in boundary_profiles:
+            label, variable, variable_id, native_kind, words, tail = record
+            profile = (variable, variable_type, label, register, data_type, address)
+            variables = [(variable_id, variable, native_kind)]
+            with self.subTest(label=label, address=address):
+                with self.assertRaisesRegex(ValueError, "unverified address"):
+                    xd.serialize_oem_channels(self.stock, oem_csv(profiles=[profile]), DEVICE, variables)
+                exceeded = (*record[:4], (*words[:2], address, *words[3:]), (tail[0], address))
+                _, channels, unsupported, _ = xd.read_channel_tables(Reader(archive([M, exceeded])))
+                self.assertEqual([channel["address"] for channel in channels], ["1"])
+                self.assertEqual(unsupported, [{"channel_index": 1,
+                                                 "reason": "XD channel address is outside the verified range"}])
+
+        for address in ("-1", "+1", "01", "1.0", "0x10"):
+            with self.subTest(address=address), self.assertRaisesRegex(ValueError, "invalid native address"):
+                profile = (M20[1], "INTEGER", M20[0], "M继电器", "NULL", address)
+                xd.serialize_oem_channels(self.stock, oem_csv(profiles=[profile]), DEVICE, [(4, "ProbeBitIn", 1)])
+
+        with self.assertRaisesRegex(ValueError, "unverified register, type, access or processing"):
+            xd.serialize_oem_channels(self.stock, oem_csv(access="只读"), DEVICE, [(6, "ProbeWordIn", 2)])
+        with self.assertRaisesRegex(ValueError, "unverified unbound channel type"):
+            xd.serialize_oem_channels(self.stock, oem_csv(variable=""), DEVICE, [])
 
     def test_stock_read_and_rejection_of_unknown_csv_fields(self):
         total, channels, unsupported, stock = xd.read_channel_tables(Reader(self.stock))

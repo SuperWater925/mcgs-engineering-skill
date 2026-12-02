@@ -93,7 +93,7 @@ Pro 和 Stu 画面使用对应原生入口的 `page-view-open` 激活，以实�
 | 动画列表 | `audit` 读取，`controls` 支持可见条件、已证字段及可编辑列表的增删重排 | 同左 |
 | 从当前模板新增/克隆窗口、页面事件 | `new_window/clone_window`、`new-window` 事务 | 同左；JSON `add_pages` 及 `events` 也已接入 |
 | 模板控件、批量样式、离线预览与文字检查 | 共享 `tools/`；可按指定变量值预览已识别的可见条件 | 同左 |
-| 设备窗口归档 | `device-inspect` 读取设备树和指纹，`edit` 可在新副本切换已识别的空串口父设备波特率 | 同一诊断入口，`edit` 支持[新增串口父设备与切换波特率](references/database-and-transactions.md#pro-通用串口父设备)、[新增默认信捷 XD](references/database-and-transactions.md#pro-信捷-xd-默认子设备)及[原厂通道 CSV 导入](references/database-and-transactions.md#导入-pro-信捷-xd-原厂通道-csv) |
+| 设备窗口归档 | `device-inspect` 读取设备树和指纹，`edit` 可在新副本切换已识别的空串口父设备波特率 | 同一诊断入口，`edit` 支持[新增串口父设备与切换波特率](references/database-and-transactions.md#pro-通用串口父设备)、[新增默认信捷 XD](references/database-and-transactions.md#pro-信捷-xd-默认子设备)及[原厂通道 CSV 导入及 M/D 地址范围](references/database-and-transactions.md#导入-pro-信捷-xd-原厂通道-csv) |
 | 历史输入框嵌套长度修复 | `normalize-inputs`，独立主副本精确匹配 | 同左；正常工程无需修复 |
 
 新增按钮和页面的规格、共享工具及新建/克隆的业务区别见[离线控件与页面工厂](references/offline-factories.md)。Pro 普通新增控件使用无旧动作、无旧绑定的模板；显式 `clone_from` / `clone_button` 继承既有控件业务，`clone_window` 继承原控件与事件。`new_window` 未指定的事件参数沿用模板，需空事件时显式给空文本。不能把修改已有按钮的记录当成新增按钮验收。
