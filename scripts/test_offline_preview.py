@@ -23,7 +23,7 @@ PREVIEW_SPEC = importlib.util.spec_from_file_location('offline_preview', ROOT / 
 preview = importlib.util.module_from_spec(PREVIEW_SPEC)
 PREVIEW_SPEC.loader.exec_module(preview)
 
-from mcgs_preview_visibility import parse_runtime_values, visibility_result
+from mcgs_preview_visibility import parse_runtime_values, unwrap_outer_parentheses, visibility_result
 
 
 def fixture_font(height=24, *args, **kwargs):
@@ -189,6 +189,25 @@ class OfflineVisibilityPreview(unittest.TestCase):
         self.assertEqual((result['result'], result['reason']), ('unresolved', 'unsupported_variable_value'))
         result = visibility_result([{**rule, 'expression': '1e-400'}], {})
         self.assertEqual((result['result'], result['reason']), ('unresolved', 'unsupported_number'))
+
+    def test_parentheses_only_unwrap_when_they_enclose_the_whole_condition(self):
+        compound = '(A=1) And (B=2)'
+        wrapped_compound = f'( {compound} )'
+        single = '( ( A=1 ) )'
+        unbalanced = '( A=1 ))'
+        self.assertEqual(unwrap_outer_parentheses(compound), compound)
+        self.assertEqual(unwrap_outer_parentheses(wrapped_compound), compound)
+        self.assertEqual(unwrap_outer_parentheses(single), 'A=1')
+        self.assertEqual(unwrap_outer_parentheses(unbalanced), unbalanced)
+
+        values = {'A': 1, 'B': 2}
+        for expression in (compound, wrapped_compound, unbalanced):
+            with self.subTest(expression=expression):
+                result = visibility_result([dict(class_name='CAniVisible', expression=expression, mode=0)], values)
+                self.assertEqual((result['result'], result['reason']), ('unresolved', 'unsupported_expression'))
+                self.assertEqual(result['rules'][0]['expression'], expression)
+        result = visibility_result([dict(class_name='CAniVisible', expression=single, mode=0)], values)
+        self.assertEqual(result['result'], 'visible')
 
 
 if __name__ == '__main__':

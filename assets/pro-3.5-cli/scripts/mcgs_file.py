@@ -28,6 +28,10 @@ if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 HOME = Path(__file__).resolve().parent.parent
+DEVICE_EDIT_ACTIONS = {
+    'stu_serial_baud_rate': ('replace-stu-serial-baud','.mcs'),
+    'pro_serial_parent': ('add-pro-default-serial','.mcp'),
+}
 
 
 def sha(path):
@@ -286,10 +290,10 @@ def create_data(spec,family='Pro',*,pending_event_generation=None):
     return data
 
 
-def inspect_controls(records):
+def inspect_controls(records, *, variables=None):
     from control_factory import GroupArchive
     from animation_edits import CLICK_PAGE_CONTROL_TYPES, inspect_items
-    from mcs_button_control import ButtonArchive
+    from mcs_button_control import ButtonArchive, unavailable_data_object_action
     from 原生界面样式 import CommonEnvelope
     from 原生趋势样式 import HISTORY_CURVE_TYPE, history_curve_configuration, history_curve_pens
     from 当前存盘浏览样式 import SAVED_DATA_TYPE, saved_data_style
@@ -305,9 +309,14 @@ def inspect_controls(records):
                 try:
                     common = CommonEnvelope.parse(record(kind, b))
                     button = ButtonArchive.parse(common.project_without_animations())
-                    c['button_data_object_action'] = button.data_object_action_slot()
+                    raw_action = button.data_object_action_slot()
                 except (ValueError, UnicodeError, struct.error) as error:
                     c['button_data_object_action_unavailable'] = str(error)
+                    c['button_data_object_action_semantics'] = unavailable_data_object_action(error)
+                else:
+                    c['button_data_object_action'] = raw_action
+                    c['button_data_object_action_semantics'] = button.data_object_action_semantics(
+                        variables, raw=raw_action)
             if kind in CONTROL_CLICK_TYPES:
                 try:
                     _, _, event = control_click_event(record(kind, b))
@@ -340,8 +349,12 @@ def inspect_controls(records):
             if kind==0x503a:
                 group=GroupArchive.parse(record(kind,b))
                 if group.to_record().payload!=b:raise ValueError('Native group does not round-trip')
-                c['children']=inspect_controls((child.type_id,child.payload) for child in group.children)
-        except (ValueError,UnicodeError,struct.error):c['properties']='opaque'
+                children = ((child.type_id, child.payload) for child in group.children)
+                c['children'] = inspect_controls(children, variables=variables)
+        except (ValueError,UnicodeError,struct.error) as error:
+            c['properties']='opaque'
+            if kind == 0x5027 and 'button_data_object_action_semantics' not in c:
+                c['button_data_object_action_semantics'] = unavailable_data_object_action(error)
         controls.append(c)
     return controls
 
@@ -357,8 +370,11 @@ def inspect_data(data):
     except (ValueError, struct.error) as error:
         result['main_page_lists_unavailable']=str(error)
     variables=f.variables(f.archive(system(data,'ObjData')['lbContext']))
+    action_variables = {}
     for row in variables:
         result['variables'].append({k:row[k] for k in ('id','name','kind','initial','note','unit')})
+        name = row['name']
+        action_variables[name] = None if name in action_variables else row
     storage_template = (load_factory_asset('primitives', family)['variables']['group']
                         if family and result['version'] in structure.HISTORY_STORAGE_PROFILES else None)
     result['data_groups']=structure.inspect_data_groups(variables, storage_template=storage_template, version=result['version'])
@@ -374,7 +390,7 @@ def inspect_data(data):
     page_names={row['iID']:row['strName'] for row in data['WndUser']['rows']}
     for row in data['WndUser']['rows']:
         _,records,trailer=f.window(f.archive(row['lbObjects']))
-        page={'id':row['iID'],'name':row['strName'],'controls':inspect_controls(records)}
+        page={'id':row['iID'],'name':row['strName'],'controls':inspect_controls(records, variables=action_variables)}
         settings=WindowSettings.parse(trailer,identity=(row['iID'],row['strName']))
         try:
             page['description']=settings.field('description').value
@@ -629,7 +645,7 @@ def edit_data(data,spec,*,pending_event_generation=None):
                 from offline_picture_library import library
                 _, names, _ = library(data['System']['rows'])
                 picture_references = {name.value for name in names}
-            changed=f.edit_control(kind,b,edits,variables,picture_references=picture_references)
+            changed=f.edit_control(kind,b,edits,variables,picture_references=picture_references,family=source_pages.family)
             record_pending_control_click(pending_event_generation, row, change, kind, changed, source_pages.family)
             if 'name' in edits and edits['name'] != change['name']:
                 old = change['name']
@@ -801,18 +817,62 @@ def project_family(data):
     return family
 
 
+def read_pro_xd_donor(donor):
+    from offline_devices import PRO_SERIAL_FACTORY_VERSION, wnd_device_table_sha256
+
+    if not isinstance(donor,dict) or donor.keys()!={'source','source_sha256','wnd_device_table_sha256'}:
+        raise ValueError('Pro XD donor requires source, source_sha256 and wnd_device_table_sha256')
+    path=Path(donor['source']).resolve()
+    if path.suffix.lower()!='.mcp' or not path.is_file():
+        raise ValueError('Pro XD donor requires an existing native .MCP file')
+    expected_source=donor['source_sha256']
+    expected_table=donor['wnd_device_table_sha256']
+    if any(not isinstance(value,str) or not re.fullmatch(r'[0-9a-fA-F]{64}',value)
+           for value in (expected_source,expected_table)):
+        raise ValueError('Pro XD donor requires exact SHA-256 fingerprints')
+    if sha(path)!=expected_source.lower():
+        raise ValueError('Pro XD donor source SHA256 mismatch')
+    data=read(path)
+    table=data.get('WndDevice')
+    if (sha(path)!=expected_source.lower() or project_version(data)!=PRO_SERIAL_FACTORY_VERSION or table is None
+            or wnd_device_table_sha256(table)!=expected_table.lower()):
+        raise ValueError('Pro XD donor version, source or WndDevice table differs')
+    rows=table['rows']
+    if (len(rows)!=1 or rows[0]['iWndDevID']!=1 or rows[0]['iDeleteFlag'] not in (None,0)
+            or rows[0]['iCompileFlag']!=1 or any(data[name]['rows'] for name in ('DDEConnection','DDEConnectionPoint'))):
+        raise ValueError('Pro XD donor requires the sole current compiled device window and empty DDE tables')
+    return rows[0]['lbObjects']
+
+
+def read_pro_xd_csv(csv_spec):
+    if not isinstance(csv_spec,dict) or csv_spec.keys()!={'source','sha256'}:
+        raise ValueError('Pro XD channel import requires CSV source and sha256')
+    path=Path(csv_spec['source']).resolve()
+    expected=csv_spec['sha256']
+    if (path.suffix.lower()!='.csv' or not path.is_file() or not isinstance(expected,str)
+            or not re.fullmatch(r'[0-9a-fA-F]{64}',expected)):
+        raise ValueError('Pro XD channel import requires an existing OEM CSV and its SHA-256')
+    payload=path.read_bytes()
+    if hashlib.sha256(payload).hexdigest()!=expected.lower():
+        raise ValueError('Pro XD CSV SHA256 mismatch')
+    return payload
+
+
 def write_project(output,spec,source=None,*,batch_plan=None):
     if batch_plan is not None and source is None:
         raise ValueError('A bounded batch plan requires an existing project')
     suffix=Path(output).suffix.lower()
     if suffix not in ('.mcp','.mcs'):
         raise ValueError('Expected a new native .mcs or .mcp output')
-    if 'stu_serial_baud_rate' in spec:
+    device_edits=DEVICE_EDIT_ACTIONS.keys() & spec.keys()
+    if device_edits:
         from offline_devices import new_device_output
 
-        if not source or batch_plan is not None or set(spec)!={'source_sha256','stu_serial_baud_rate'}:
-            raise ValueError('Stu serial baud editing requires a source and a standalone specification')
-        destination=new_device_output(output,'.mcs')
+        if (not source or batch_plan is not None or len(device_edits)!=1
+                or set(spec)!=device_edits|{'source_sha256'}):
+            raise ValueError('Device editing requires a source and a standalone specification')
+        _, device_suffix=DEVICE_EDIT_ACTIONS[next(iter(device_edits))]
+        destination=new_device_output(output,device_suffix)
     else:
         destination=nullcontext(ensure_output(output,suffix))
     with destination as output, tempfile.TemporaryDirectory(prefix='.mcgs-create-',dir=output.parent) as workspace:
@@ -830,13 +890,15 @@ def write_project(output,spec,source=None,*,batch_plan=None):
 
 def _build_candidate(output,spec,source,*,batch_plan=None):
     batch_result=None
-    serial_result=None
+    device_edit=next((field for field in DEVICE_EDIT_ACTIONS if field in spec),None)
+    device_result=None
+    csv_payload=None
     pending_event_generation=[]
     if source:
         source=Path(source).resolve()
         before_sha=sha(source)
         expected_sha=spec.get('source_sha256')
-        if 'stu_serial_baud_rate' in spec and isinstance(expected_sha,str):
+        if device_edit and isinstance(expected_sha,str):
             expected_sha=expected_sha.lower()
         if before_sha!=expected_sha:raise ValueError('Source SHA256 mismatch')
         before=read(source)
@@ -849,23 +911,46 @@ def _build_candidate(output,spec,source,*,batch_plan=None):
             if str(scripts) not in sys.path:sys.path.insert(0,str(scripts))
             from native_tool import apply_project_batch
             batch_result=apply_project_batch(after,before_sha,family,batch_plan)
-        if 'stu_serial_baud_rate' in spec:
-            from offline_devices import stage_stu_serial_baud_rate, wnd_device_table_sha256
+        if device_edit:
+            from offline_devices import stage_pro_serial_parent, stage_stu_serial_baud_rate, wnd_device_table_sha256
 
-            serial_result=stage_stu_serial_baud_rate(after,spec['stu_serial_baud_rate'],family)
+            if device_edit=='stu_serial_baud_rate':
+                device_result=stage_stu_serial_baud_rate(after,spec[device_edit],family)
+            else:
+                operation=spec[device_edit]
+                donor_blob=None
+                if isinstance(operation,dict):
+                    if operation.get('operation')=='add-xd-default':
+                        donor_blob=read_pro_xd_donor(operation.get('donor'))
+                    elif operation.get('operation')=='import-xd-channels':
+                        csv_payload=read_pro_xd_csv(operation.get('csv'))
+                device_result=stage_pro_serial_parent(after,operation,family,project_version(before),
+                                                      donor_blob=donor_blob,csv_payload=csv_payload)
+                if donor_blob is not None:
+                    device_result['donor']={name:operation['donor'][name] for name in ('source_sha256','wnd_device_table_sha256')}
         else:
             after=edit_data(after,spec,pending_event_generation=pending_event_generation)
         if sha(source)!=before_sha:raise ValueError('Source changed while planning')
         with source.open('rb') as src,output.open('xb') as dst:shutil.copyfileobj(src,dst)
         if sha(output)!=before_sha:raise ValueError('Copied source differs before transaction')
         changes=[]
-        if serial_result is not None:
+        if device_result is not None:
             row,=after['WndDevice']['rows']
-            changes.append({'action':'replace-stu-serial-baud','table':'WndDevice','id':serial_result['window_id'],
-                            'window_name':serial_result['window_name'],
-                            'before_blob_sha256':serial_result['before_blob_sha256'],
-                            'after_blob_sha256':serial_result['after_blob_sha256'],
-                            'values':{'lbObjects':row['lbObjects']}})
+            action=DEVICE_EDIT_ACTIONS[device_edit][0]
+            if device_result.get('operation')=='set-baud':
+                action='replace-pro-serial-baud'
+            elif device_result.get('operation')=='add-xd-default':
+                action='add-pro-default-xd'
+            elif device_result.get('operation')=='import-xd-channels':
+                action='replace-pro-xd-channels'
+            change={'action':action,'table':'WndDevice','id':device_result['window_id'],
+                    'window_name':device_result['window_name'],
+                    'before_blob_sha256':device_result['before_blob_sha256'],
+                    'after_blob_sha256':device_result['after_blob_sha256'],
+                    'values':{'lbObjects':row['lbObjects']}}
+            if csv_payload is not None:
+                change.update(csv=f.wrap(csv_payload),csv_sha256=device_result['csv_sha256'])
+            changes.append(change)
         removals=[]
         picture_renumbers=[]
         trigger_kinds={2:'loop',3:'user',4:'event'}
@@ -876,7 +961,7 @@ def _build_candidate(output,spec,source,*,batch_plan=None):
             ident=page.get('id',next_id);new_page_templates[ident]=page['template_page_id']
             existing_ids.add(ident);next_id=max(existing_ids)+1
         for table,new in after.items():
-            if serial_result is not None and table=='WndDevice':
+            if device_result is not None and table=='WndDevice':
                 continue
             key={'System':'iID','WndUser':'iID','WndControl':'iID','Stgy':'iStgyID','Trigger':'iID'}.get(table)
             old_rows={row[key]:row for row in before[table]['rows']} if key else None
@@ -939,7 +1024,7 @@ def _build_candidate(output,spec,source,*,batch_plan=None):
                           pending_event_generation=pending_event_generation)
         db({'action':'create','path':str(output),'seed':after})
     actual=read(output)
-    if serial_result is None:
+    if device_result is None:
         readback_matches=canonical(actual)==canonical(after)
     else:
         readback_matches=actual.keys()==after.keys() and all(
@@ -952,7 +1037,7 @@ def _build_candidate(output,spec,source,*,batch_plan=None):
             'pages':len(actual['WndUser']['rows']),'host_validation':'pending','physically_tested':False}
     if batch_result is not None:result['bounded_batch']=batch_result
     if pending_event_generation:result['pending_original_event_generation']=pending_event_generation
-    if serial_result is not None:result['stu_serial_baud_rate']=serial_result
+    if device_result is not None:result[device_edit]=device_result
     return result
 
 
@@ -971,7 +1056,7 @@ def main():
                    if cmd=='create' else 'Edit a new copy using source_sha256 and variables/pages/add_variables/add_pages')
         p=sub.add_parser(cmd,description=help_text)
         p.add_argument('--spec',required=True,help='JSON project specification')
-        output_help=('New filename; Stu serial baud edits require a new output directory'
+        output_help=('New filename; device edits require a new output directory'
                      if cmd=='edit' else 'New filename in an existing directory')
         p.add_argument('--output',required=True,help=output_help)
         if cmd=='edit':
@@ -1027,8 +1112,8 @@ def main():
                 result['csv_export']=export_device_channels(result,output)
     else:
         spec=json.loads(Path(args.spec).read_text(encoding='utf-8-sig'))
-        if args.command!='edit' and 'stu_serial_baud_rate' in spec:
-            raise ValueError('Stu serial baud editing uses the edit command')
+        if args.command!='edit' and DEVICE_EDIT_ACTIONS.keys() & spec.keys():
+            raise ValueError('Device editing uses the edit command')
         template=getattr(args,'template',None)
         result=write_project(args.output,spec,getattr(args,'source',None) or template,
                              batch_plan=getattr(args,'batch_plan',None))

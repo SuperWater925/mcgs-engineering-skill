@@ -203,10 +203,10 @@ def common(b):
             'name': name, 'name_pos': name_pos, 'name_end': end}
 
 
-def edit_control(kind, b, edits, variables=None, *, picture_references=None):
+def edit_control(kind, b, edits, variables=None, *, picture_references=None, family=None):
     # Reuse the same original Pro class codecs for creation and existing edits.
     from control_factory import edit_control as edit_native_control
-    return edit_native_control(kind, b, edits, variables, picture_references=picture_references)
+    return edit_native_control(kind, b, edits, variables, picture_references=picture_references, family=family)
 
 
 def page_properties(trailer, *, ident=None, name=None, width=None, height=None, background=None, description=None, identity=None):

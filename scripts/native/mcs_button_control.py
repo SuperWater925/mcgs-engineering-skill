@@ -24,6 +24,35 @@ ROOT = Path(__file__).resolve().parent
 from mcs_window_archive import (ControlRecord, FormatError, Reader,
                                 WindowArchive, write_count, write_cstring)
 
+DATA_OBJECT_ACTION_SLOT = 7
+UNBOUND_ACTION_ID = 0xffffffff
+# Each pair is (nested down flags, legacy mode), observed on OEM-saved buttons.
+DATA_OBJECT_ACTION_MODES = {
+    "set_one": (0x80000000, 0),
+    "set_zero": (0x80000001, 0),
+    "toggle": (0x80000002, 0),
+    "press_one_release_zero": (0, 0x80000003),
+    "press_zero_release_one": (0, 0x80000004),
+}
+PAIRED_LEGACY_MODES = {legacy for _, legacy in DATA_OBJECT_ACTION_MODES.values() if legacy}
+# Existing OEM sample files also use the legacy slot for release-only set/clear.
+ACTION_PREIMAGE_MODES = {codes: mode for mode, codes in DATA_OBJECT_ACTION_MODES.items()}
+ACTION_PREIMAGE_MODES.update({(0, 0): "none", (0, 0x80000000): "set_one", (0, 0x80000001): "set_zero"})
+
+
+def _boolean_action_id(variables, name):
+    target = variables.get(name) if variables is not None else None
+    if (not isinstance(target, dict) or type(target.get("kind")) is not int
+            or target["kind"] != 1 or type(target.get("id")) is not int
+            or not 0 <= target["id"] <= 0x7fffffff):
+        raise ValueError("Native button data object action requires an existing Boolean variable")
+    return target["id"]
+
+
+def unavailable_data_object_action(reason):
+    return dict(mode="unknown", stage=None, variable=None, id=None,
+                binding_status="unknown", reason=str(reason))
+
 
 @dataclass
 class CString:
@@ -344,7 +373,7 @@ class ButtonArchive:
 
     def data_object_action_slot(self):
         """Report the archived slot fields without interpreting operation modes."""
-        slot = 7
+        slot = DATA_OBJECT_ACTION_SLOT
         properties = self.metadata.properties
         arrays = (properties.flags_down, properties.texts_down, properties.ids_down,
                   properties.flags_up, properties.texts_up, properties.ids_up,
@@ -369,6 +398,76 @@ class ButtonArchive:
                 "id_raw_uint32": self.action_ids.items[slot],
             },
         }
+
+    def _data_object_action_identity(self, raw):
+        slot = raw["slot_index"]
+        properties = self.metadata.properties
+        down, up, legacy = (raw[field] for field in ("down", "up", "legacy"))
+        down_flags, legacy_mode = down["flags_raw_uint32"], legacy["mode_raw_uint32"]
+        mode = ACTION_PREIMAGE_MODES.get((down_flags, legacy_mode))
+        if (mode is None
+                or up["flags_raw_uint32"] or up["text"] or down["id_raw_uint32"] != UNBOUND_ACTION_ID
+                or properties.action_parameters[0] != int(legacy_mode in PAIRED_LEGACY_MODES)
+                or not all(texts.items[slot].wide for texts in
+                           (properties.texts_down, properties.texts_up, self.action_texts))):
+            raise FormatError("Unsupported native button data object action preimage")
+        stage, variable, action_id = None, None, None
+        for phase, flag, text, ident in (("press", down_flags, down["text"], up["id_raw_uint32"]),
+                                         ("release", legacy_mode, legacy["text"], legacy["id_raw_uint32"])):
+            if flag:
+                if not text or "\0" in text or (ident > 0x7fffffff and ident != UNBOUND_ACTION_ID):
+                    raise FormatError("Invalid native button action variable identity")
+                stage, variable, action_id = phase, text, ident
+            elif text or ident != UNBOUND_ACTION_ID:
+                raise FormatError("Inactive native button action fields are not empty")
+        return mode, stage, variable, action_id
+
+    def data_object_action_semantics(self, variables=None, *, raw=None):
+        """Decode a recognized slot and report its Boolean binding status."""
+        try:
+            mode, stage, variable, ident = self._data_object_action_identity(
+                self.data_object_action_slot() if raw is None else raw)
+        except FormatError as error:
+            return unavailable_data_object_action(error)
+
+        if mode == "none":
+            binding_status = "none"
+        elif ident == UNBOUND_ACTION_ID:
+            ident, binding_status = None, "unresolved"
+        elif variables is None:
+            binding_status = "unverified"
+        else:
+            try:
+                binding_status = "verified" if _boolean_action_id(variables, variable) == ident else "mismatch"
+            except ValueError:
+                binding_status = "mismatch"
+        return dict(mode=mode, stage=stage, variable=variable, id=ident, binding_status=binding_status)
+
+    def set_data_object_action(self, operation, variables):
+        """Apply the proved single-action layout while retaining other fields."""
+        if not isinstance(operation, dict) or operation.keys() != {"mode", "variable"}:
+            raise ValueError("data_object_action requires mode and variable")
+        mode, variable = operation["mode"], operation["variable"]
+        if not isinstance(mode, str) or mode not in DATA_OBJECT_ACTION_MODES:
+            raise ValueError("Unrecognized native button data object action mode")
+        if not isinstance(variable, str) or not variable or "\0" in variable:
+            raise ValueError("Native button data object action requires an exact variable name")
+        variable_id = _boolean_action_id(variables, variable)
+
+        _, _, previous_variable, previous_id = self._data_object_action_identity(self.data_object_action_slot())
+        if previous_variable is not None and previous_id != _boolean_action_id(variables, previous_variable):
+            raise ValueError("Existing native button action variable identity differs")
+
+        slot = DATA_OBJECT_ACTION_SLOT
+        properties = self.metadata.properties
+        down_flags, legacy_mode = DATA_OBJECT_ACTION_MODES[mode]
+        properties.flags_down.items[slot] = down_flags
+        properties.texts_down.items[slot].value = variable if down_flags else ""
+        properties.ids_up.items[slot] = variable_id if down_flags else UNBOUND_ACTION_ID
+        self.action_modes.items[slot] = legacy_mode
+        self.action_texts.items[slot].value = variable if legacy_mode else ""
+        self.action_ids.items[slot] = variable_id if legacy_mode else UNBOUND_ACTION_ID
+        properties.action_parameters[0] = int(bool(legacy_mode))
 
     def summary(self):
         return dict(name=self.name.value, rect=list(self.rect), caption=self.caption.value,

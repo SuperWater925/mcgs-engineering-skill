@@ -197,60 +197,75 @@ try {
                 $table=[string]$change.table
                 if(!$before.Contains($table)) {throw 'Unknown table'}
                 $fields=@($before[$table].fields)
-                if($change.action -ceq 'replace-stu-serial-baud') {
+                if($change.action -cin @('replace-stu-serial-baud','add-pro-default-serial','replace-pro-serial-baud',
+                                         'add-pro-default-xd','replace-pro-xd-channels')) {
+                    $proSerial=$change.action -cne 'replace-stu-serial-baud'
                     $valueKeys=@($change.values.PSObject.Properties.Name)
                     if($table -cne 'WndDevice' -or @($request.changes).Count -ne 1 -or $change.id -ne 1 -or
                        $valueKeys.Count -ne 1 -or $valueKeys[0] -cne 'lbObjects' -or
                        [string]$change.before_blob_sha256 -cnotmatch '^[0-9a-f]{64}$' -or
                        [string]$change.after_blob_sha256 -cnotmatch '^[0-9a-f]{64}$') {
-                        throw 'Only the single guarded Stu serial device BLOB update is supported'
+                        throw 'Only a single guarded serial device BLOB update is supported'
                     }
                     $rows=@($before.WndDevice.rows)
                     $id=@($fields | Where-Object name -CEQ 'iWndDevID')
                     $blob=@($fields | Where-Object name -CEQ 'lbObjects')
                     if($rows.Count -ne 1 -or $rows[0]['iWndDevID'] -ne 1 -or
                        $rows[0]['strWndDevName'] -cne $change.window_name -or $rows[0]['iDeleteFlag'] -notin @($null,0) -or
+                       ($proSerial -and $rows[0]['iCompileFlag'] -ne 1) -or
                        $id.Count -ne 1 -or $id[0].type -ne 3 -or $blob.Count -ne 1 -or $blob[0].type -ne 205 -or
                        !$before.Contains('DDEConnection') -or !$before.Contains('DDEConnectionPoint') -or
                        @($before.DDEConnection.rows).Count -or @($before.DDEConnectionPoint.rows).Count) {
-                        throw 'Stu serial device database preimage or schema differs'
+                        throw 'Serial device database preimage or schema differs'
                     }
                     $previous=[Convert]::FromBase64String($rows[0]['lbObjects'].binary)
                     $replacement=[Convert]::FromBase64String($change.values.lbObjects.binary)
                     if((Get-BinarySha256 $previous) -cne $change.before_blob_sha256 -or
                        (Get-BinarySha256 $replacement) -cne $change.after_blob_sha256 -or
                        $change.before_blob_sha256 -ceq $change.after_blob_sha256) {
-                        throw 'Stu serial device before or after BLOB hash differs'
+                        throw 'Serial device before or after BLOB hash differs'
                     }
                     . (Join-Path $PSScriptRoot '../../../scripts/project-family.ps1')
                     $versions=@($before.System.rows | Where-Object {$_['strName'] -ceq 'MCGSVER'})
-                    if($versions.Count -ne 1 -or (Get-McgsProjectFamily (Get-McgsVersionText `
-                        ([Convert]::FromBase64String($versions[0]['lbContext'].binary)))) -cne 'Stu') {
-                        throw 'Stu serial database update requires a Stu version record'
+                    if($versions.Count -ne 1) {throw 'Serial device update requires a single native version record'}
+                    $projectVersion=Get-McgsVersionText ([Convert]::FromBase64String($versions[0]['lbContext'].binary))
+                    if(($proSerial -and $projectVersion -cne 'McgsPro 3.5.2.12210') -or
+                       (!$proSerial -and (Get-McgsProjectFamily $projectVersion) -cne 'Stu')) {
+                        throw 'Serial device database update does not match the verified native product profile'
                     }
                     $python=if($env:MCGS_PYTHON){$env:MCGS_PYTHON}else{(Get-Command python -ErrorAction Stop).Source}
-                    $approval=@{before=$rows[0]['lbObjects'];after=$change.values.lbObjects} | ConvertTo-Json -Compress
-                    $verified=$approval | & $python -B -X utf8 (Join-Path $PSScriptRoot 'offline_devices.py') 2>$null
-                    if($LASTEXITCODE -ne 0 -or $verified -cne 'verified-stu-serial-baud') {
-                        throw 'Stu serial database BLOB transition differs from the verified baud replacement'
+                    $approval=@{action=$change.action;before=$rows[0]['lbObjects'];after=$change.values.lbObjects}
+                    if($change.action -ceq 'replace-pro-xd-channels') {
+                        $objdata=@($before.System.rows | Where-Object {$_['strName'] -ceq 'ObjData'})
+                        if($objdata.Count -ne 1 -or [string]$change.csv_sha256 -cnotmatch '^[0-9a-f]{64}$' -or
+                           (Get-BinarySha256 ([Convert]::FromBase64String($change.csv.binary))) -cne $change.csv_sha256) {
+                            throw 'Pro XD channel CSV or current ObjData differs'
+                        }
+                        $approval.csv=$change.csv
+                        $approval.objdata=$objdata[0]['lbContext']
+                    }
+                    $verified=($approval | ConvertTo-Json -Compress -Depth 5) |
+                        & $python -B -X utf8 (Join-Path $PSScriptRoot 'offline_devices.py') 2>$null
+                    if($LASTEXITCODE -ne 0 -or $verified -cne "verified-$($change.action)") {
+                        throw 'Serial database BLOB transition differs from the verified replacement'
                     }
                     $cmd=$c.CreateCommand();$cmd.Transaction=$transaction
                     try {
                         $cmd.CommandText='UPDATE [WndDevice] SET [lbObjects]=? WHERE [iWndDevID]=?'
                         Add-Value $cmd $blob[0] $replacement
                         Add-Value $cmd $id[0] 1
-                        if($cmd.ExecuteNonQuery() -ne 1) {throw 'Stu serial device update did not affect exactly one row'}
+                        if($cmd.ExecuteNonQuery() -ne 1) {throw 'Serial device update did not affect exactly one row'}
                         $cmd.Parameters.Clear()
                         $cmd.CommandText='SELECT [lbObjects] FROM [WndDevice] WHERE [iWndDevID]=?'
                         Add-Value $cmd $id[0] 1
                         $observed=$cmd.ExecuteScalar()
                         if($observed -isnot [byte[]] -or (Get-BinarySha256 $observed) -cne $change.after_blob_sha256) {
-                            throw 'Stu serial device transaction BLOB readback differs'
+                            throw 'Serial device transaction BLOB readback differs'
                         }
                     } finally {$cmd.Dispose()}
                     continue
                 }
-                if($table -ieq 'WndDevice') {throw 'WndDevice writes require the guarded Stu serial baud action'}
+                if($table -ieq 'WndDevice') {throw 'WndDevice writes require a guarded serial device action'}
                 if($change.action -ceq 'renumber-picture-row') {
                     $name=[string]$change.name
                     $newName=[string]$change.values.strName

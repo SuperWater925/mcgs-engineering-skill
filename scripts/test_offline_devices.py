@@ -122,6 +122,48 @@ class DeviceInventoryTests(unittest.TestCase):
                 self.assertEqual(parent["properties"]["baud_rate"], rate)
                 self.assertEqual(data, before)
 
+    def test_pro_oem_empty_serial_parent_requires_complete_record(self):
+        data = blank_project("Pro")
+        row, = data["WndDevice"]["rows"]
+        empty = native.archive(row["lbObjects"])
+        archive = (empty[:-2] + struct.pack("<4H", 1, 0xffff, 0, 11) + b"CDevHalComm"
+                   + write_cstring("通用串口父设备0") + write_cstring("通用串口父设备")
+                   + struct.pack("<8IH5I", 1, 0, 1, 0, 0, 0, 0, 0x02000000, 0, 0, 2, 0, 6, 1)
+                   + struct.pack("<10I", 0, 0, 1, 0, 0, 0, 0, 3, 60, 0) + bytes.fromhex("fffeff00ffffffff"))
+        row["lbObjects"] = native.wrap(archive)
+        window, = devices.inspect_devices(data, "Pro")["windows"]
+        parent, = window["devices"]
+        self.assertEqual(window["status"], "recognized")
+        self.assertEqual(parent["path"], ["通用串口父设备0"])
+        self.assertEqual(parent["driver_key"], "通用串口父设备")
+        self.assertEqual(parent["children"], [])
+        self.assertEqual(parent["channel_count"], 0)
+        self.assertEqual(parent["properties"], {"baud_rate": 9600})
+        row["lbObjects"] = native.wrap(archive + b"\0")
+        self.assertEqual(devices.inspect_devices(data, "Pro")["windows"][0]["status"], "unsupported")
+
+    def test_pro_serial_add_and_baud_use_one_exact_device_transition(self):
+        data = blank_project("Pro")
+        table = data["WndDevice"]
+        baseline = copy.deepcopy(data)
+        operation = {"wnd_device_table_sha256": devices.wnd_device_table_sha256(table), "window_id": 1,
+                     "operation": "add-default", "device_path": ["通用串口父设备0"]}
+        version = "McgsPro 3.5.2.12210"
+        added = devices.stage_pro_serial_parent(data, operation, "Pro", version)
+        self.assertEqual({key for key in data if data[key] != baseline[key]}, {"WndDevice"})
+        original = copy.deepcopy(data)
+        operation["wnd_device_table_sha256"] = added["after_table_sha256"]
+        with self.assertRaisesRegex(ValueError, "empty device archive"):
+            devices.stage_pro_serial_parent(data, operation, "Pro", version)
+        self.assertEqual(data, original)
+        operation.update(operation="set-baud", before=9600, after=19200)
+        changed = devices.stage_pro_serial_parent(data, operation, "Pro", version)
+        old, new = (native.archive(item["WndDevice"]["rows"][0]["lbObjects"]) for item in (original, data))
+        self.assertEqual([(i, a, b) for i, (a, b) in enumerate(zip(old, new, strict=True)) if a != b], [(182, 6, 8)])
+        operation.update(wnd_device_table_sha256=changed["after_table_sha256"], before=19200, after=9600)
+        devices.stage_pro_serial_parent(data, operation, "Pro", version)
+        self.assertEqual(data, original)
+
     def test_serial_baud_change_roundtrips_plain_and_native_compressed_archives(self):
         cases = {"plain": lambda archive: archive, "wrapped": pack}
         for format_name, wrap in cases.items():

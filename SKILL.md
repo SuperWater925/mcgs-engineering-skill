@@ -84,6 +84,7 @@ Pro 和 Stu 画面使用对应原生入口的 `page-view-open` 激活，以实�
 | 窗口说明、公共窗、主控窗口列表 | `inspect/edit` 按现有归档读取与修改 | 同左 |
 | 数据组、报警与循环策略 | `edit` 支持新建默认空组、重排成员、修改已证报警定义和循环间隔 | 同左 |
 | 原生标准按钮、输入框、文字 | JSON `create/edit` 从实际 Stu 结构新增按钮、数值/字符输入和显示 | 同一入口按 Pro 结构生成 |
+| 标准按钮数据对象值操作 | `create/edit` 支持已识别的五种原生布尔动作，见[规格与校验](references/offline-factories.md#标准按钮的数据对象值操作) | 同左 |
 | 已有策略源码替换、配方单元格 | 共用 `strategy-source/recipe-cell` | 共用命令，实际提交已测 |
 | 已有控件批量修改 | 共用 `controls`，含组内路径及前指纹 | 同左 |
 | 历史曲线与存盘浏览 | `create/edit` 新增原生默认控件；按当前控制体编辑单条迹线颜色、存盘浏览行高 | 同左 |
@@ -92,7 +93,7 @@ Pro 和 Stu 画面使用对应原生入口的 `page-view-open` 激活，以实�
 | 动画列表 | `audit` 读取，`controls` 支持可见条件、已证字段及可编辑列表的增删重排 | 同左 |
 | 从当前模板新增/克隆窗口、页面事件 | `new_window/clone_window`、`new-window` 事务 | 同左；JSON `add_pages` 及 `events` 也已接入 |
 | 模板控件、批量样式、离线预览与文字检查 | 共享 `tools/`；可按指定变量值预览已识别的可见条件 | 同左 |
-| 设备窗口归档 | `device-inspect` 读取已识别的设备树和指纹；`edit` 可在新副本切换已识别的空串口父设备波特率 | 支持只读诊断；覆盖范围见[设备窗口](references/database-and-transactions.md#设备窗口只读诊断) |
+| 设备窗口归档 | `device-inspect` 读取设备树和指纹，`edit` 可在新副本切换已识别的空串口父设备波特率 | 同一诊断入口，`edit` 支持[新增串口父设备与切换波特率](references/database-and-transactions.md#pro-通用串口父设备)、[新增默认信捷 XD](references/database-and-transactions.md#pro-信捷-xd-默认子设备)及[原厂通道 CSV 导入](references/database-and-transactions.md#导入-pro-信捷-xd-原厂通道-csv) |
 | 历史输入框嵌套长度修复 | `normalize-inputs`，独立主副本精确匹配 | 同左；正常工程无需修复 |
 
 新增按钮和页面的规格、共享工具及新建/克隆的业务区别见[离线控件与页面工厂](references/offline-factories.md)。Pro 普通新增控件使用无旧动作、无旧绑定的模板；显式 `clone_from` / `clone_button` 继承既有控件业务，`clone_window` 继承原控件与事件。`new_window` 未指定的事件参数沿用模板，需空事件时显式给空文本。不能把修改已有按钮的记录当成新增按钮验收。

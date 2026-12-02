@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "self_excluded": true,
-  "file_count": 661,
-  "descriptor_sha256": "fdbaea247411f0423a64d52b7cb1357d161ca51151bee21ad3de3fc3d507b5eb",
+  "file_count": 663,
+  "descriptor_sha256": "9ec7ad04116f8f5dc9f8cdd1a2fd4888000b6d31ea7be30cdc980750780321af",
   "files": [
     {
       "file": ".gitattributes",
@@ -116,23 +116,23 @@
     },
     {
       "file": "assets/pro-3.5-cli/scripts/control_factory.py",
-      "bytes": 41902,
-      "sha256": "0ec01ad0fdb114134bd315f4a94d799e765d8cd0a5ecb7db9333026284923f60"
+      "bytes": 41999,
+      "sha256": "835bb723b9bf1337e8b2ecd8d3d3b5cda9f7e0d65406efe337cd1bd1d3b539a7"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/database.ps1",
-      "bytes": 28118,
-      "sha256": "b5eaf388b11c977cfe5e621b5f5f3610047982fb59f5403c4d365279585d9e62"
+      "bytes": 29354,
+      "sha256": "1fe884b299c8459af0962db72ea59bd6239fd2e223b1e34c5519d7ac32b0130d"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/mcgs_file.py",
-      "bytes": 61201,
-      "sha256": "849f6e59fd7d531886aecff58fb4b1611411406df709c9129461e0aa1379bd1a"
+      "bytes": 66044,
+      "sha256": "87097d19abdba89b9fe465c245c8c1affa54ba063972a16227f4d60ce08efdf7"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/native_format.py",
-      "bytes": 19019,
-      "sha256": "637d4c0cb4b75e511e9406697905e117c94981e552c0f538c40a798c9ccbd8dc"
+      "bytes": 19047,
+      "sha256": "0340e4534d4b8d6f5e8e0d47a894f123e3fe87a9094f7807e5f2a3842237c30c"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/offline_alarm.py",
@@ -141,8 +141,8 @@
     },
     {
       "file": "assets/pro-3.5-cli/scripts/offline_devices.py",
-      "bytes": 16716,
-      "sha256": "291bc61a2ac52a92a8697977b817ed03a32333cc358284d4b4fe6edb33cb908e"
+      "bytes": 29944,
+      "sha256": "2a4e6eae7bc727e1608e3d891c406f835c1ebbcfa0207b42f20a7b8ecd92b830"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/offline_group_moves.py",
@@ -153,6 +153,11 @@
       "file": "assets/pro-3.5-cli/scripts/offline_picture_library.py",
       "bytes": 16862,
       "sha256": "3b458d82eda78f140fc32a7fd5c64d60ad89bb5c6c60af9a9b571883756562f1"
+    },
+    {
+      "file": "assets/pro-3.5-cli/scripts/offline_pro_xd.py",
+      "bytes": 11074,
+      "sha256": "290645df62dc74e89e17455a0e6973e240988839793fc7f9523563fa89ed898f"
     },
     {
       "file": "assets/pro-3.5-cli/scripts/offline_program_recipe.py",
@@ -2486,8 +2491,8 @@
     },
     {
       "file": "CHANGELOG.md",
-      "bytes": 38209,
-      "sha256": "5c02a268e745c6c71a41da9c35e46f611205985fcfe6e3b7f7145ddfbaf732db"
+      "bytes": 38816,
+      "sha256": "666be59980981981c280abe9c9aed4a4c4fe7c876f8d60ee7222263796bb807d"
     },
     {
       "file": "CONTRIBUTING.md",
@@ -2556,8 +2561,8 @@
     },
     {
       "file": "references/database-and-transactions.md",
-      "bytes": 12388,
-      "sha256": "017c8f25bc4acb4f4f94fae3987aa510198f80bfe4f212fce6d1d990c55e2f21"
+      "bytes": 18572,
+      "sha256": "af7d2d67cc42d5631e4b6cbf631f5bebd90eb05f80f48f750192777910454411"
     },
     {
       "file": "references/device-variables.md",
@@ -2606,8 +2611,8 @@
     },
     {
       "file": "references/native-ui.md",
-      "bytes": 11498,
-      "sha256": "d8360f912c7b45e4a93ad69b170b6dc3c5c5ac7a72e8d10985a723d1f27e2ab3"
+      "bytes": 11640,
+      "sha256": "19aa49fbc8ea5d9b14f22e44012fe19118bff9b3b79bf97e104ba1848e4ab237"
     },
     {
       "file": "references/offline-animation-edits.md",
@@ -2616,8 +2621,8 @@
     },
     {
       "file": "references/offline-factories.md",
-      "bytes": 38017,
-      "sha256": "cdf9cbaf9752b204d30d3b1ffa1a4a2d4cb5eed72ec8e0f708bebab922c2aa4a"
+      "bytes": 41405,
+      "sha256": "934d885c60707d13d72b43ee28c62d59054b4da7b102d80e8280251da5beaf07"
     },
     {
       "file": "references/offline-parity-validation.json",
@@ -2951,8 +2956,8 @@
     },
     {
       "file": "scripts/native/mcs_button_control.py",
-      "bytes": 15487,
-      "sha256": "bad1e73bbfd252458d254ee072ca5dfb6b22cacbd4aba3e727f8539da1bed2e3"
+      "bytes": 21206,
+      "sha256": "347130598349a7cca2d177b40806a46103863f018436eeb3f6ee684e217c164b"
     },
     {
       "file": "scripts/native/mcs_file_browser.py",
@@ -3141,8 +3146,8 @@
     },
     {
       "file": "scripts/test_offline_devices.py",
-      "bytes": 13303,
-      "sha256": "c8011f137053534f8dce23d50e99b4ef50eec1ae5d756fda34a7221eff6b12a9"
+      "bytes": 16073,
+      "sha256": "e788ae7fd65c09378740bb066be4e4ef0eaeae07cffaf83dde671b057763974b"
     },
     {
       "file": "scripts/test_offline_group_moves.py",
@@ -3156,8 +3161,13 @@
     },
     {
       "file": "scripts/test_offline_preview.py",
-      "bytes": 10713,
-      "sha256": "ae5d0838677f420df2c63f13f47382ffe40d5e2bdf4fb66f1a1931997f52aeef"
+      "bytes": 11881,
+      "sha256": "1ec9f77c7df3b75c278c408f45f5c9d588555cb288cd5a6fa37b91bb70cdb49b"
+    },
+    {
+      "file": "scripts/test_offline_pro_xd.py",
+      "bytes": 8032,
+      "sha256": "f89cdbd29d4f74cb654e27dab511a93f9c11d2991a9e1ce6eb52160e508397ff"
     },
     {
       "file": "scripts/test_offline_program_recipe.py",
@@ -3166,8 +3176,8 @@
     },
     {
       "file": "scripts/test_offline_standard_button_actions.py",
-      "bytes": 2726,
-      "sha256": "c3e65220bcec844f1415aee319eaf085f0c464833a8fdf005fc6ecf514e8dd70"
+      "bytes": 14247,
+      "sha256": "6bfcbb779190b72e67220b49e1aac6b78f364a31f49b715c23d0b175f469867d"
     },
     {
       "file": "scripts/test_offline_structure.py",
@@ -3256,13 +3266,13 @@
     },
     {
       "file": "SKILL.md",
-      "bytes": 24352,
-      "sha256": "c36a422afe3eebff51c919768d0d735af069fa87c0bb831b35c6d8a3974ae263"
+      "bytes": 24770,
+      "sha256": "08e42d6ed7a3040f540caa4085f8ddf21ef6f8c3d6df2ccda3adb961a9986a1e"
     },
     {
       "file": "tools/mcgs_preview_visibility.py",
-      "bytes": 3739,
-      "sha256": "6e0f1c804f4a02b03ac61edff0596bc82f877b27e7efade82029897566a1ff64"
+      "bytes": 4426,
+      "sha256": "9583d425b1678b98817026251528ddc12a343b651d88697140bfde7a3df66522"
     },
     {
       "file": "tools/mcgs_ui.py",

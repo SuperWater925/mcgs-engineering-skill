@@ -14,8 +14,6 @@
 
 `visible_when` 只操作已支持的原生可见动画结构，保留其他动画。未覆盖的组合报告具体结构缺口。默认预览绘制全量布局，指定变量值时可[预览简单可见条件](native-ui.md#按变量状态离线预览)。
 
-标准按钮第 7 槽可用 `python assets/pro-3.5-cli/scripts/mcgs_file.py inspect <工程文件>` 核对。已识别的归档在 `button_data_object_action` 中分别返回按下、松开及旧版动作数组中的原始字段。无法读取时返回 `button_data_object_action_unavailable`。五种原生数据对象操作仍需各自的原厂保存及重开证据，`create` 和 `edit` 会在生成副本前拒绝 `data_object_action`。现有按下和松开源码字段继续适用。
-
 显式 `clone_from={page_id,path,name,kind,sha256}` 才继承当前工程模板业务。page_id＋完整组内 path＋名称＋类型＋payload SHA 同时定位，不能只靠控件名。所有未请求字段、源码、条件保持；克隆输入框后若显式转显示模式，只更改明确的只读字段。
 
 最小可执行示例见[创建按钮及绑定示例](../assets/pro-3.5-cli/examples/create-button.json)：
@@ -27,6 +25,57 @@ pwsh -NoProfile -File .\run.ps1 create --spec .\assets\pro-3.5-cli\examples\crea
 该示例只包含自有演示变量与图元，不含驱动、账号、设备地址或用户工程。`create` 仍使用包内 800×480 空白模板；既有工程 `edit` 沿用真实尺寸，不要求该分辨率。
 
 模板保留实际原厂版本记录。目标原厂软件可能提示“自动备份工程后继续打开”；这是原厂转换交互，不是工具版本白名单，也不是要求升级到某发行号。已授权的独立副本按原厂实际备份/转换结果验收，不改写 MCGSVER 假装兼容。若用户不允许 UI 操作且内部接口不能回应该模态，应保留现场并明确未完成，不能把文件回读或连接成功当作原厂已打开。
+
+### 标准按钮的数据对象值操作
+
+在 Stu 或 Pro 普通 `create` 的标准按钮规格或普通 `edit` 的顶层标准按钮 `edits` 中填写 `data_object_action`。该对象接受 `mode` 和 `variable` 两个字段。`variable` 使用当前工程中已存在的布尔变量名，`create` 可在同一份规格的 `variables` 中创建该变量。工厂按变量名核对实际类型和 ID。
+
+| `mode` | 原厂操作 |
+| --- | --- |
+| `set_one` | 置 1 |
+| `set_zero` | 置 0 |
+| `toggle` | 取反 |
+| `press_one_release_zero` | 按下置 1，松开置 0 |
+| `press_zero_release_one` | 按下置 0，松开置 1 |
+
+新建规格示例。
+
+```json
+{
+  "variables": [{"name": "ActionProbe", "type": "boolean", "initial": "0"}],
+  "pages": [{"name": "动作测试", "controls": [{
+    "type": "button",
+    "name": "ActionButton",
+    "bounds": [10, 10, 110, 60],
+    "data_object_action": {"mode": "toggle", "variable": "ActionProbe"}
+  }]}]
+}
+```
+
+编辑已有按钮时，用源工程 SHA-256、页面 ID、控件名和控件当前 SHA-256 固定原件。
+
+```json
+{
+  "source_sha256": "<源工程 SHA-256>",
+  "pages": [{"id": 1, "controls": [{
+    "name": "ActionButton",
+    "sha256": "<控件 SHA-256>",
+    "edits": {
+      "data_object_action": {"mode": "press_one_release_zero", "variable": "ActionProbe"}
+    }
+  }]}]
+}
+```
+
+工厂接受已识别的空动作或当前绑定身份可核对的单个既有原生动作，校验其他动作槽及不在编辑规格中的脚本、安全与权限字段。已有按下和松开源码字段继续适用。将原脚本中的变量写入迁移到原生动作时，先核对现有脚本，再在同一个 `edits` 中用 `press_source` 或 `release_source` 显式提交需要保留的源码。标准按钮的普通 `create/edit` 为这一规格的入口。
+
+用 `python assets/pro-3.5-cli/scripts/mcgs_file.py inspect <工程文件>` 核对。新调用方可读取 `button_data_object_action_semantics`。
+
+- `mode` 返回上述五个模式之一、`none`（空动作）或 `unknown`（无法解释）。`stage` 为 `press`、`release` 或 `null`。已识别的旧版仅松开置 1、清 0 分别显示为 `set_one`、`set_zero`，阶段为 `release`。
+- `variable` 和 `id` 分别返回归档中的变量名和数值 ID，无可报告值时为 `null`。`binding_status` 为 `verified`（与当前项目的布尔名和 ID 匹配）、`unverified`（缺项目目录）、`unresolved`（归档 ID 未解析）、`mismatch`（与项目身份不符）、`none` 或 `unknown`。
+- `unknown` 附 `reason`。可解析的原字段仍在 `button_data_object_action`，包括按下、松开及旧版动作数组。无法解析归档时仍返回 `button_data_object_action_unavailable`。
+
+实测原厂参考工程为 Pro `3.5.2.12210`，五种动作保存并关闭重开后保持目标字段。离线新建与编辑产物已通过文件回读和原厂动作字段对照。新建和编辑产物在原厂软件中均完成组态检查，结果各为 0 错 0 警。两种副本均完成原厂保存、关闭重开和独立回读，五种动作及变量绑定逐项一致。原厂保存时更新了新建副本的工程元数据。Stu `3.5.3.9198 SP1` 的一个离线 MCS 包含全部五种模式，按下、松开及兼容动作字段与 Pro 已验证模式一致，变量名和 ID 取自实际 Stu 工程，五种模式均通过恢复空动作的内存逆向核对。关闭前调用一次原厂编译，结果为 0 错 0 警；关闭后的独立回读确认全部 12 张表逻辑值一致。本次原路径的重开没有取得文档身份回执；随后将与编译后文件逐字节相同的副本放入空目录，由原厂新实例重开并回读实际文件路径，编译仍只执行一次。新实例关闭后再次独立回读，12 张表、受检按钮与变量目录和编译后副本一致。模拟按钮操作待验证。
 
 ## 页面与事件
 

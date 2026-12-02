@@ -70,13 +70,38 @@ def operand_value(token, values):
     raise UnresolvedVisibility('unsupported_variable_value', token)
 
 
+def unwrap_outer_parentheses(expression):
+    expression = expression.strip()
+    if not (expression.startswith('(') and expression.endswith(')')):
+        return expression
+
+    opening = []
+    matching = {}
+    for index, char in enumerate(expression):
+        if char == '(':
+            opening.append(index)
+        elif char == ')':
+            if not opening:
+                return expression
+            matching[opening.pop()] = index
+    if opening:
+        return expression
+
+    left, right = 0, len(expression)
+    while matching.get(left) == right - 1:
+        left += 1
+        right -= 1
+        while left < right and expression[left].isspace():
+            left += 1
+        while right > left and expression[right - 1].isspace():
+            right -= 1
+    return expression[left:right]
+
+
 def expression_truth(expression, values):
     if not isinstance(expression, str):
         raise UnresolvedVisibility('unsupported_expression')
-    expression = expression.strip()
-    while expression.startswith('(') and expression.endswith(')'):
-        expression = expression[1:-1].strip()
-    match = CONDITION.fullmatch(expression)
+    match = CONDITION.fullmatch(unwrap_outer_parentheses(expression))
     if not match:
         raise UnresolvedVisibility('unsupported_expression')
     left, comparison, right = match.groups()

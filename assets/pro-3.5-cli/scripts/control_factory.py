@@ -45,11 +45,8 @@ INPUT_TYPES = {'numeric-input', 'character-input', 'numeric-display', 'character
 FIELDS = {'name', 'bounds', 'text', 'caption', 'binding', 'binding_id', 'binding_type',
           'minimum', 'maximum', 'press_source', 'release_source', 'fill', 'border',
           'text_color', 'font', 'alignment', 'unit', 'decimals', 'visible_when',
-          'write_binding', 'state_layout', 'state_edits', 'animations'}
-UNVERIFIED_DATA_OBJECT_ACTION = (
-    'Native standard-button data_object_action writes require verified original-tool mode encodings. '
-    'Use mcgs_file.py inspect to read the archived action fields.'
-)
+          'write_binding', 'state_layout', 'state_edits', 'animations', 'data_object_action'}
+DATA_OBJECT_ACTION_FAMILIES = {'Pro', 'Stu'}
 
 
 def text(value):
@@ -405,10 +402,11 @@ def edit_control_click(value, spec):
     return result
 
 
-def edit_control(kind, payload, edits, variables=None, *, picture_references=None):
+def edit_control(kind, payload, edits, variables=None, *, picture_references=None, family=None):
     """Edit supported original classes, restoring every unmodified animation."""
     if isinstance(edits, dict) and 'data_object_action' in edits:
-        raise ValueError(UNVERIFIED_DATA_OBJECT_ACTION)
+        if kind != 0x5027 or family not in DATA_OBJECT_ACTION_FAMILIES:
+            raise ValueError('data_object_action requires a standard button in a verified product family')
     if isinstance(edits, dict) and 'click_event_source' in edits:
         if edits.keys() != {'click_event_source'}:
             raise ValueError('Native control Click script requires a dedicated edit')
@@ -563,6 +561,8 @@ def edit_control(kind, payload, edits, variables=None, *, picture_references=Non
             new = text(edits[key])
             if getattr(owner, source).value != new:
                 getattr(owner, source).value = new; getattr(owner, cache).value = b''
+        if 'data_object_action' in edits:
+            q.set_data_object_action(edits['data_object_action'], variables)
         projected.payload = q.to_bytes()
         if parser.parse(projected).to_bytes() != projected.payload:
             raise ValueError('Changed native class body does not round-trip')
@@ -653,8 +653,6 @@ def new_default_data_display(value, name, bounds):
 
 
 def make_control(item, variables, primitives=None, source_pages=()):
-    if isinstance(item, dict) and 'data_object_action' in item:
-        raise ValueError(UNVERIFIED_DATA_OBJECT_ACTION)
     if isinstance(item, dict) and item.get('type') == 'bitmap':
         base = {'type', 'name', 'bounds'}
         if item.keys() == base | {'clone_from'}:
@@ -704,7 +702,8 @@ def make_control(item, variables, primitives=None, source_pages=()):
     if control_type in INPUT_TYPES and 'binding' not in item:
         raise ValueError('New numeric/character input or display requires explicit binding')
     edits = {k: v for k, v in item.items() if k not in ('type', 'clone_from')}
-    value.payload = edit_control(value.type_id, value.payload, edits, variables)
+    family = (primitives or {}).get('family', getattr(source_pages, 'family', 'Pro'))
+    value.payload = edit_control(value.type_id, value.payload, edits, variables, family=family)
     return value.type_id, value.payload
 
 
