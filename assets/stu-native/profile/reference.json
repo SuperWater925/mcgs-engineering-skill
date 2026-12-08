@@ -289,7 +289,8 @@
         "35",
         "37",
         "40",
-        "42"
+        "42",
+        "4"
       ]
     },
     "data_object": {
@@ -655,6 +656,80 @@
       "offset": 0,
       "slots": [
         "39"
+      ]
+    },
+    "device_manager": {
+      "rtti": ".?AVDeviceObjectManager@@",
+      "offset": 0,
+      "slots": []
+    },
+    "device_service": {
+      "rtti": ".?AVDeviceObjectManager@@",
+      "offset": 52,
+      "slots": [
+        "4"
+      ]
+    },
+    "device_modifiable": {
+      "rtti": ".?AVDeviceObjectManager@@",
+      "offset": 56,
+      "slots": [
+        "2",
+        "3"
+      ]
+    },
+    "dev_obj": {
+      "rtti": ".?AVCDevObj@@",
+      "offset": 0,
+      "slots": [
+        "27",
+        "37"
+      ]
+    },
+    "device_dll_tag": {
+      "rtti": ".?AVCDeviceDllTag@DEVICE@@",
+      "offset": 0,
+      "slots": [
+        "27",
+        "34",
+        "37",
+        "40"
+      ],
+      "nonvirtual_bases": {
+        ".?AVCDevObj@@": 0
+      }
+    },
+    "device_dll_tag_helper": {
+      "rtti": ".?AVCDeviceDllTagHelper@DEVICE@@",
+      "offset": 0,
+      "slots": [
+        "8",
+        "30"
+      ]
+    },
+    "device_data_tag": {
+      "rtti": ".?AVCDeviceDataTag@DEVICE@@",
+      "offset": 0,
+      "slots": [
+        "5",
+        "21",
+        "26",
+        "27",
+        "48"
+      ]
+    },
+    "chl_info_tag": {
+      "rtti": ".?AUstChlInfoTag@DEVICE@@",
+      "offset": 0,
+      "slots": [
+        "1",
+        "2",
+        "6",
+        "8",
+        "9",
+        "11",
+        "14",
+        "15"
       ]
     }
   },
@@ -10469,6 +10544,505 @@
       "bytes": "c28b4df081c188010000e89f858aff508b4d08e806d78effc745ec00000000eb098b55ec83c2018955ec",
       "reloc_offsets": [],
       "highlow_roles": []
+    },
+    "data_create_variable": {
+      "slot": [
+        "data_service",
+        4
+      ],
+      "bytes": "558bec6aff680664fd0064a1000000005081ec7c010000a1f029340133c5508d45f464a300000000894dec837d0cff741b837d0c017415837d0c02740f837d0c037409c745c800000000eb07c745c8010000008a45c88845f30fb64df385c9",
+      "reloc_offsets": [
+        6,
+        24
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        }
+      ]
+    },
+    "device_get_doc": {
+      "slot": [
+        "device_service",
+        4
+      ],
+      "bytes": "558bec51894dfc8b4dfc83e9308b45fc8b50d08b4204ffd08b4dfc8b41108be55dc3",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "device_save_data": {
+      "slot": [
+        "device_modifiable",
+        2
+      ],
+      "bytes": "558bec6aff68ab2cfd0064a1000000005081ec80000000a1f029340133c5508d45f464a300000000894df06824a416018d4de4ff1544c70601c745fc000000006854a416018d4de8ff1544c70601c645fc01e899db8eff8945ec8d45e450",
+      "reloc_offsets": [
+        6,
+        24,
+        44,
+        53,
+        65,
+        74
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        },
+        {
+          "executable": false,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": false,
+          "import": {
+            "dll": "mfc110u.dll",
+            "name": null,
+            "ordinal": 286
+          }
+        },
+        {
+          "executable": false,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": false,
+          "import": {
+            "dll": "mfc110u.dll",
+            "name": null,
+            "ordinal": 286
+          }
+        }
+      ],
+      "relative_calls": [
+        82
+      ]
+    },
+    "device_set_modified": {
+      "slot": [
+        "device_modifiable",
+        3
+      ],
+      "bytes": "558bec83ec0c894dfc8b4dfc83e9348b45fc8b50cc8b4204ffd08b4dfc83790c0074350fb6550885d27409c745f801000000eb07c745f8000000008b45f88945f48b4df4518b55fc8b420c8b4dfc8b108b490c8b426cffd08be55dc20400",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "device_doc_set_modified": {
+      "slot": [
+        "lifecycle_device_document",
+        27
+      ],
+      "bytes": "558bec51894dfc8b45fc8b4d088948488be55dc20400",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "device_doc_save_data": {
+      "slot": [
+        "lifecycle_device_document",
+        83
+      ],
+      "bytes": "558bec6aff68649dfc0064a100000000505181ec64020000535657a1f029340133c5508d45f464a3000000008965f0894dec8b45088945e8837de8007513e8cdd289ff",
+      "reloc_offsets": [
+        6,
+        28
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        }
+      ],
+      "relative_calls": [
+        62
+      ]
+    },
+    "dev_obj_refresh_view": {
+      "slot": [
+        "dev_obj",
+        27
+      ],
+      "bytes": "558bec51894dfc6a006a016a008b45fc8b88940000008b55fc8b018b8a940000008b9080010000ffd2b0018be55dc3",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "dev_obj_set_modified": {
+      "slot": [
+        "dev_obj",
+        37
+      ],
+      "bytes": "558bec51894dfc8b45fc8a4d088888980000008be55dc20400",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "device_dll_tag_kind": {
+      "slot": [
+        "device_dll_tag",
+        34
+      ],
+      "bytes": "558bec51894dfcb8020000008be55dc3",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "device_dll_tag_cold_init": {
+      "slot": [
+        "device_dll_tag",
+        40
+      ],
+      "bytes": "558bec6aff687b18f30064a1000000005083ec5ca1f029340133c5508d45f464a300000000894dec8d4d98e840a82c00c745fc000000008d45cc508b4dec83c1048b55ec8b42048b5024ffd28945d4",
+      "reloc_offsets": [
+        6,
+        21
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        }
+      ],
+      "relative_calls": [
+        43
+      ]
+    },
+    "device_helper_show_ui": {
+      "slot": [
+        "device_dll_tag_helper",
+        8
+      ],
+      "bytes": "558bec6aff681958f30064a1000000005081ecb0000000a1f029340133c58945f0508d45f464a300000000898d4cffffff8b854cffffff837858000f84fc0000008b8d4cffffffc64150018d4dd4e82d080000c745fc000000008b4d08ff1568c70601508d8d50ffffffe8618ffbff898544ffffff8b9544ffffff899548ffffffc645fc018b8d48ffffffe8e0a2fbff508d4dd4e807080000c645fc008d8d50ffffffe8489afbff8b45088b4804894dec8b954cffffff8b42588b8d4cffffff8b108b49588b4258ffd050e8103f000083c4048d4dd4518b954cffffff8b42548b8d4cffffff8b108b49548b4254ffd06a018b8d4cffffff8b51588b854cffffff8b128b48588b4260ffd0508b8d4cffffff8b51588b854cffffff8b128b48588b4258ffd050e8653d000083c40c",
+      "reloc_offsets": [
+        6,
+        24,
+        95
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        },
+        {
+          "executable": false,
+          "writable": false,
+          "import": {
+            "dll": "mfc110u.dll",
+            "name": null,
+            "ordinal": 1654
+          }
+        }
+      ],
+      "relative_calls": [
+        78,
+        106,
+        139,
+        148,
+        163,
+        203,
+        294
+      ]
+    },
+    "device_helper_set_modified": {
+      "slot": [
+        "device_dll_tag_helper",
+        30
+      ],
+      "bytes": "558bec51894dfc8b45fc8a4d088848508be55dc20400",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "unregister_tag_tree": {
+      "caller": [
+        "device_helper_show_ui",
+        203
+      ],
+      "bytes": "558bec83ec1c8d4508508d4df851b934353401e8085a00008d55e852b934353401e88a480000508d4df8e8612a00000fb6c085c074598b4d0851e8218e010083c4048d4df8",
+      "reloc_offsets": [
+        15,
+        29
+      ],
+      "highlow_roles": [
+        {
+          "executable": false,
+          "writable": true
+        },
+        {
+          "executable": false,
+          "writable": true
+        }
+      ],
+      "relative_calls": [
+        19,
+        33,
+        42,
+        58
+      ]
+    },
+    "register_tag_tree": {
+      "caller": [
+        "device_helper_show_ui",
+        294
+      ],
+      "bytes": "558bec6aff68c85df30064a1000000005083ec28a1f029340133c5508d45f464a3000000008d4508508d4de451b934353401e8395b00008d55dc52b934353401e8bb490000508d4de4e8222b00000fb6c085c0",
+      "reloc_offsets": [
+        6,
+        21,
+        46,
+        60
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        },
+        {
+          "executable": false,
+          "writable": true
+        },
+        {
+          "executable": false,
+          "writable": true
+        }
+      ],
+      "relative_calls": [
+        50,
+        64,
+        73
+      ]
+    },
+    "device_data_add_tags": {
+      "slot": [
+        "device_data_tag",
+        5
+      ],
+      "bytes": "558bec6aff68c749f30064a1000000005081ecac000000a1f029340133c5508d45f464a300000000894df08b4df083c150e81afafeff83f8ff7505e9390200008b45f083c050508d4da051e8106d000083c4088945b88b55b88955c0",
+      "reloc_offsets": [
+        6,
+        24
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        }
+      ],
+      "relative_calls": [
+        49,
+        75
+      ]
+    },
+    "device_data_batch_link": {
+      "slot": [
+        "device_data_tag",
+        21
+      ],
+      "bytes": "558bec6aff68be73f50064a1000000005083ec5056a1f029340133c5508d45f464a300000000894decc745e4000000008b4d08e81841dbff8bf08b4d0ce85ed2e0ff3bf0740732c0e9e20100008d4da4e8bb18dbffc745fc00000000",
+      "reloc_offsets": [
+        6,
+        22
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        }
+      ],
+      "relative_calls": [
+        51,
+        61,
+        80
+      ]
+    },
+    "device_data_add_channels": {
+      "slot": [
+        "device_data_tag",
+        26
+      ],
+      "bytes": "558bec51894dfc8b4508508b4dfce8ad1100008be55dc20400",
+      "reloc_offsets": [],
+      "highlow_roles": [],
+      "relative_calls": [
+        14
+      ]
+    },
+    "device_data_delete_channels": {
+      "slot": [
+        "device_data_tag",
+        27
+      ],
+      "bytes": "558bec6aff68bb4af30064a1000000005081ecf000000056a1f029340133c5508d45f464a300000000894df0c745e0000000008d8d54ffffffe882a0f9ff",
+      "reloc_offsets": [
+        6,
+        25
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        }
+      ],
+      "relative_calls": [
+        57
+      ]
+    },
+    "device_data_sync_channels": {
+      "slot": [
+        "device_data_tag",
+        48
+      ],
+      "bytes": "558bec6aff68a64df30064a1000000005081ecf0000000a1f029340133c5508d45f464a300000000894de4c745ec00000000e87947f9ff83b82005000000750732c0e9a40600008b4de483c150",
+      "reloc_offsets": [
+        6,
+        24
+      ],
+      "highlow_roles": [
+        {
+          "executable": true,
+          "writable": false
+        },
+        {
+          "executable": false,
+          "writable": true
+        }
+      ],
+      "relative_calls": [
+        50
+      ]
+    },
+    "chl_info_get_tag_name": {
+      "slot": [
+        "chl_info_tag",
+        1
+      ],
+      "bytes": "558bec83ec08894df8c745fc000000008b45f883c004508b4d08ff1548c706018b4dfc83c901894dfc8b45088be55dc20400",
+      "reloc_offsets": [
+        28
+      ],
+      "highlow_roles": [
+        {
+          "executable": false,
+          "writable": false,
+          "import": {
+            "dll": "mfc110u.dll",
+            "name": null,
+            "ordinal": 280
+          }
+        }
+      ]
+    },
+    "chl_info_get_var_name": {
+      "slot": [
+        "chl_info_tag",
+        2
+      ],
+      "bytes": "558bec83ec08894df8c745fc000000008b45f883c008508b4d08ff1548c706018b4dfc83c901894dfc8b45088be55dc20400",
+      "reloc_offsets": [
+        28
+      ],
+      "highlow_roles": [
+        {
+          "executable": false,
+          "writable": false,
+          "import": {
+            "dll": "mfc110u.dll",
+            "name": null,
+            "ordinal": 280
+          }
+        }
+      ]
+    },
+    "chl_info_get_comment": {
+      "slot": [
+        "chl_info_tag",
+        6
+      ],
+      "bytes": "558bec83ec08894df8c745fc000000008b45f883c044508b4d08ff1548c706018b4dfc83c901894dfc8b45088be55dc20400",
+      "reloc_offsets": [
+        28
+      ],
+      "highlow_roles": [
+        {
+          "executable": false,
+          "writable": false,
+          "import": {
+            "dll": "mfc110u.dll",
+            "name": null,
+            "ordinal": 280
+          }
+        }
+      ]
+    },
+    "chl_info_get_rw_dir": {
+      "slot": [
+        "chl_info_tag",
+        8
+      ],
+      "bytes": "558bec51894dfc8b45fc8b40348be55dc3",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "chl_info_get_data_type": {
+      "slot": [
+        "chl_info_tag",
+        9
+      ],
+      "bytes": "558bec51894dfc8b45fc8b401c8be55dc3",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "chl_info_get_ch_index": {
+      "slot": [
+        "chl_info_tag",
+        11
+      ],
+      "bytes": "558bec51894dfc8b45fc8b402c8be55dc3",
+      "reloc_offsets": [],
+      "highlow_roles": []
+    },
+    "chl_info_get_var_type": {
+      "slot": [
+        "chl_info_tag",
+        14
+      ],
+      "bytes": "558bec51894dfc8b45fc8b40108be55dc3",
+      "reloc_offsets": [],
+      "highlow_roles": []
     }
   },
   "capabilities": {
@@ -13712,6 +14286,343 @@
       "layout": {},
       "tables": [],
       "functions": []
+    },
+    "device-catalog": {
+      "depends": [
+        "inspect"
+      ],
+      "tables": [
+        "root_window_model",
+        "device_manager",
+        "device_service",
+        "lifecycle_device_document",
+        "dev_obj",
+        "device_dll_tag",
+        "device_dll_tag_helper",
+        "device_data_tag",
+        "chl_info_tag"
+      ],
+      "functions": [
+        "get_module_object",
+        "device_get_doc",
+        "device_dll_tag_kind",
+        "chl_info_get_tag_name",
+        "chl_info_get_var_name",
+        "chl_info_get_comment",
+        "chl_info_get_rw_dir",
+        "chl_info_get_data_type",
+        "chl_info_get_ch_index",
+        "chl_info_get_var_type"
+      ],
+      "layout": {
+        "root_window_model": 732,
+        "device_manager_service": 52,
+        "device_manager_modifiable": 56,
+        "device_doc_list": 356,
+        "oblist_head": 4,
+        "oblist_node_next": 0,
+        "oblist_node_data": 8,
+        "dev_obj_name": 40,
+        "dev_obj_model": 44,
+        "dev_obj_children": 68,
+        "dev_obj_doc": 148,
+        "dev_obj_modified": 152,
+        "pointer_array_data": 4,
+        "pointer_array_count": 8,
+        "device_dll_tag_ui_path": 168,
+        "device_dll_tag_helper": 184,
+        "device_dll_tag_data": 192,
+        "device_dll_tag_initialized": 200,
+        "device_helper_module": 4,
+        "device_helper_init_err": 12,
+        "device_helper_modified": 80,
+        "device_helper_wrapper": 88,
+        "device_data_channels_first": 68,
+        "device_data_channels_last": 72,
+        "device_data_channels_end": 76,
+        "device_data_notify_model": 88,
+        "device_data_modified": 89,
+        "chl_info_tag_name": 4,
+        "chl_info_var_name": 8,
+        "chl_info_extra_name": 12,
+        "chl_info_var_type": 16,
+        "chl_info_data_type": 28,
+        "chl_info_ch_index": 44,
+        "chl_info_rw_dir": 52,
+        "chl_info_comment": 68,
+        "document_dirty": 72
+      },
+      "slot_targets": [
+        [
+          "device_service",
+          4,
+          "device_get_doc"
+        ],
+        [
+          "device_dll_tag",
+          34,
+          "device_dll_tag_kind"
+        ]
+      ]
+    },
+    "data-create-batch": {
+      "depends": [
+        "data-catalog"
+      ],
+      "tables": [
+        "root",
+        "data_manager",
+        "data_service",
+        "data_object"
+      ],
+      "functions": [
+        "data_create_variable",
+        "save_data_module",
+        "set_data_module_dirty",
+        "prepare_data_save",
+        "set_data_comment",
+        "set_data_unit",
+        "set_root_modified",
+        "save_root",
+        "lifecycle_root_is_modified"
+      ],
+      "imports": [
+        "page_string_ctor",
+        "page_string_dtor"
+      ],
+      "layout": {
+        "document_dirty": 72
+      },
+      "slot_targets": [
+        [
+          "data_service",
+          4,
+          "data_create_variable"
+        ],
+        [
+          "data_service",
+          2,
+          "save_data_module"
+        ],
+        [
+          "data_service",
+          40,
+          "set_data_module_dirty"
+        ],
+        [
+          "data_service",
+          42,
+          "prepare_data_save"
+        ],
+        [
+          "root",
+          26,
+          "lifecycle_root_is_modified"
+        ],
+        [
+          "root",
+          27,
+          "set_root_modified"
+        ],
+        [
+          "root",
+          34,
+          "save_root"
+        ]
+      ]
+    },
+    "project-save": {
+      "depends": [
+        "inspect",
+        "data-catalog",
+        "device-catalog"
+      ],
+      "tables": [
+        "root",
+        "data_manager",
+        "data_service",
+        "device_manager",
+        "device_service",
+        "device_modifiable",
+        "lifecycle_device_document"
+      ],
+      "functions": [
+        "device_save_data",
+        "device_set_modified",
+        "device_doc_set_modified",
+        "device_doc_save_data",
+        "save_data_module",
+        "set_data_module_dirty",
+        "prepare_data_save",
+        "set_root_modified",
+        "save_root",
+        "lifecycle_root_is_modified"
+      ],
+      "layout": {
+        "document_dirty": 72
+      },
+      "slot_targets": [
+        [
+          "device_modifiable",
+          2,
+          "device_save_data"
+        ],
+        [
+          "device_modifiable",
+          3,
+          "device_set_modified"
+        ],
+        [
+          "lifecycle_device_document",
+          26,
+          "lifecycle_root_is_modified"
+        ],
+        [
+          "lifecycle_device_document",
+          27,
+          "device_doc_set_modified"
+        ],
+        [
+          "lifecycle_device_document",
+          83,
+          "device_doc_save_data"
+        ],
+        [
+          "root",
+          26,
+          "lifecycle_root_is_modified"
+        ],
+        [
+          "root",
+          27,
+          "set_root_modified"
+        ],
+        [
+          "root",
+          34,
+          "save_root"
+        ]
+      ]
+    },
+    "device-freetag-import": {
+      "depends": [
+        "device-catalog",
+        "data-create-batch",
+        "project-save"
+      ],
+      "tables": [
+        "root",
+        "device_manager",
+        "device_service",
+        "device_modifiable",
+        "lifecycle_device_document",
+        "dev_obj",
+        "device_dll_tag",
+        "device_dll_tag_helper",
+        "device_data_tag",
+        "chl_info_tag"
+      ],
+      "functions": [
+        "dev_obj_refresh_view",
+        "dev_obj_set_modified",
+        "device_dll_tag_cold_init",
+        "device_helper_show_ui",
+        "device_helper_set_modified",
+        "unregister_tag_tree",
+        "register_tag_tree",
+        "device_data_add_tags",
+        "device_data_batch_link",
+        "device_data_add_channels",
+        "device_data_delete_channels",
+        "device_data_sync_channels"
+      ],
+      "imports": [
+        "page_string_ctor",
+        "page_string_dtor"
+      ],
+      "layout": {
+        "tag_req_size": 40,
+        "wrapper_ctrl_offset": 8
+      },
+      "slot_targets": [
+        [
+          "dev_obj",
+          27,
+          "dev_obj_refresh_view"
+        ],
+        [
+          "dev_obj",
+          37,
+          "dev_obj_set_modified"
+        ],
+        [
+          "device_dll_tag",
+          27,
+          "dev_obj_refresh_view"
+        ],
+        [
+          "device_dll_tag",
+          34,
+          "device_dll_tag_kind"
+        ],
+        [
+          "device_dll_tag",
+          37,
+          "dev_obj_set_modified"
+        ],
+        [
+          "device_dll_tag",
+          40,
+          "device_dll_tag_cold_init"
+        ],
+        [
+          "device_dll_tag_helper",
+          8,
+          "device_helper_show_ui"
+        ],
+        [
+          "device_dll_tag_helper",
+          30,
+          "device_helper_set_modified"
+        ],
+        [
+          "device_data_tag",
+          5,
+          "device_data_add_tags"
+        ],
+        [
+          "device_data_tag",
+          21,
+          "device_data_batch_link"
+        ],
+        [
+          "device_data_tag",
+          26,
+          "device_data_add_channels"
+        ],
+        [
+          "device_data_tag",
+          27,
+          "device_data_delete_channels"
+        ],
+        [
+          "device_data_tag",
+          48,
+          "device_data_sync_channels"
+        ]
+      ],
+      "call_targets": [
+        [
+          "device_helper_show_ui",
+          203,
+          "unregister_tag_tree"
+        ],
+        [
+          "device_helper_show_ui",
+          294,
+          "register_tag_tree"
+        ]
+      ]
     }
   },
   "imports": {

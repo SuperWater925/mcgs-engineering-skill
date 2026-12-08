@@ -184,6 +184,73 @@ namespace McgsInternalBridge {
             return rtti;
         }
 
+        internal string TryReadDeviceRtti(IntPtr instance, out bool isDevObj) {
+            isDevObj = false;
+            if (instance == IntPtr.Zero || !Readable(instance, 4, false)) return "unknown";
+            IntPtr locator;
+            if (!TryLocator(Pointer(instance, 0), out locator)) return "unknown";
+            string rtti = RttiName(Pointer(locator, 12));
+            if (rtti == null) return "unknown";
+            if (Word(locator, 4) != 0) return rtti;
+            IntPtr hierarchy = Pointer(locator, 16);
+            if (!Contains(hierarchy, 16) || Word(hierarchy, 0) != 0) return rtti;
+            int count = Word(hierarchy, 8);
+            IntPtr entries = Pointer(hierarchy, 12);
+            if (count <= 0 || count > 64 || !Contains(entries, count * 4)) return rtti;
+            for (int i = 0; i < count; i++) {
+                IntPtr entry = Pointer(entries, i * 4);
+                if (!Contains(entry, 20)) return rtti;
+                if (RttiName(Pointer(entry, 0)) == ".?AVCDevObj@@" && Word(entry, 8) == 0 &&
+                    Word(entry, 12) == -1 && Word(entry, 16) == 0) {
+                    isDevObj = true;
+                    break;
+                }
+            }
+            return rtti;
+        }
+
+        internal static bool TryReadModuleImageSize(IntPtr moduleBase, out int sizeOfImage) {
+            sizeOfImage = 0;
+            if (moduleBase == IntPtr.Zero || !Readable(moduleBase, 0x40, false)) return false;
+            if (Marshal.ReadInt16(moduleBase, 0) != 0x5A4D) return false;
+            int peOffset = Marshal.ReadInt32(moduleBase, 0x3C);
+            if (peOffset < 0x40 || peOffset > 0x1000) return false;
+            IntPtr peHeader = IntPtr.Add(moduleBase, peOffset);
+            if (!Readable(peHeader, 0x58, false)) return false;
+            if (Marshal.ReadInt32(peHeader, 0) != 0x00004550) return false;
+            int imageSize = Marshal.ReadInt32(peHeader, 0x50);
+            if (imageSize <= 0x1000 || imageSize > 0x20000000) return false;
+            sizeOfImage = imageSize;
+            return true;
+        }
+
+        internal static bool InModuleRange(IntPtr moduleBase, int moduleSize, IntPtr address, int size, bool executable) {
+            if (moduleBase == IntPtr.Zero || moduleSize <= 0 || address == IntPtr.Zero || size <= 0) return false;
+            long delta = (long)unchecked((uint)address.ToInt32()) - unchecked((uint)moduleBase.ToInt32());
+            return delta >= 0 && delta + size <= moduleSize && Readable(address, size, executable);
+        }
+
+        internal static string TryReadForeignRtti(IntPtr instance, IntPtr moduleBase, int moduleSize) {
+            if (instance == IntPtr.Zero || !Readable(instance, 4, false)) return null;
+            IntPtr vtable = Pointer(instance, 0);
+            if (!InModuleRange(moduleBase, moduleSize, IntPtr.Subtract(vtable, 4), 8, false)) return null;
+            IntPtr locator = Pointer(vtable, -4);
+            if (!InModuleRange(moduleBase, moduleSize, locator, 20, false)) return null;
+            if (Word(locator, 0) != 0 || Word(locator, 8) != 0) return null;
+            IntPtr typeDesc = Pointer(locator, 12);
+            if (!InModuleRange(moduleBase, moduleSize, typeDesc, 16, false)) return null;
+            IntPtr start = IntPtr.Add(typeDesc, 8);
+            var bytes = new List<byte>();
+            for (int i = 0; i < 256; i++) {
+                IntPtr cur = IntPtr.Add(start, i);
+                if (!InModuleRange(moduleBase, moduleSize, cur, 1, false)) return null;
+                byte b = Marshal.ReadByte(cur);
+                if (b == 0) return Encoding.ASCII.GetString(bytes.ToArray());
+                bytes.Add(b);
+            }
+            return null;
+        }
+
         private bool TryLocator(IntPtr table, out IntPtr locator) {
             locator = IntPtr.Zero;
             if (!Contains(IntPtr.Subtract(table, 4), 8)) return false;

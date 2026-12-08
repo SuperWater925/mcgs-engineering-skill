@@ -18,6 +18,10 @@ ENGINE_FAMILY = 'McgsStu'
 DATA_CATALOG_COMMAND = 'data-catalog'
 DATA_READ_COMMAND = 'data-read'
 DATA_EDIT_COMMAND = 'data-edit'
+DATA_CREATE_BATCH_COMMAND = 'data-create-batch'
+DEVICE_CATALOG_COMMAND = 'device-catalog'
+DEVICE_FREETAG_IMPORT_COMMAND = 'device-freetag-import'
+PROJECT_SAVE_COMMAND = 'project-save'
 RECIPE_CATALOG_COMMAND = 'recipe-catalog'
 RECIPE_READ_COMMAND = 'recipe-read'
 RECIPE_CELL_COMMAND = 'recipe-cell-edit'
@@ -63,13 +67,16 @@ SERIAL_PARENT_DRIVER_KEYS = ('通用父设备_串口', '通用串口父设备')
 VISIBILITY_READ_COMMAND = 'control-visible-read'
 VISIBILITY_EDIT_COMMAND = 'control-visible-mode-edit'
 VISIBILITY_COMMANDS = (VISIBILITY_READ_COMMAND, VISIBILITY_EDIT_COMMAND)
-MODULE_SPEC_COMMANDS = (DATA_CATALOG_COMMAND, DATA_READ_COMMAND, DATA_EDIT_COMMAND,
+OPTIONAL_SPEC_COMMANDS = (DATA_CATALOG_COMMAND, LANGUAGE_CATALOG_COMMAND, PICTURE_CATALOG_COMMAND,
+                          DEVICE_CATALOG_COMMAND, PROJECT_SAVE_COMMAND)
+MODULE_SPEC_COMMANDS = (DATA_CATALOG_COMMAND, DATA_READ_COMMAND, DATA_EDIT_COMMAND, DATA_CREATE_BATCH_COMMAND,
+                        DEVICE_CATALOG_COMMAND, DEVICE_FREETAG_IMPORT_COMMAND, PROJECT_SAVE_COMMAND,
                         RECIPE_READ_COMMAND, RECIPE_CELL_COMMAND, STRATEGY_READ_COMMAND, STRATEGY_EDIT_COMMAND,
                         DATA_REFERENCE_READ_COMMAND, *REFERENCE_RENAME_COMMANDS, TRIGGER_READ_COMMAND, *VISIBILITY_COMMANDS,
                         *LANGUAGE_COMMANDS, *PICTURE_COMMANDS, *CONTROL_REFERENCE_COMMANDS, *SERIAL_COMMANDS,
                         *RECIPE_REFERENCE_COMMANDS)
 READ_COMMANDS = ('inspect', 'capabilities', 'page-catalog', 'control-catalog', lifecycle.PROJECT_STATE,
-                 DATA_CATALOG_COMMAND, DATA_READ_COMMAND, RECIPE_CATALOG_COMMAND, RECIPE_READ_COMMAND,
+                 DATA_CATALOG_COMMAND, DATA_READ_COMMAND, DEVICE_CATALOG_COMMAND, RECIPE_CATALOG_COMMAND, RECIPE_READ_COMMAND,
                  STRATEGY_CATALOG_COMMAND, STRATEGY_READ_COMMAND, PAGE_PROPERTIES_READ_COMMAND,
                  PAGE_DESCRIPTION_READ_COMMAND, PAGE_REFERENCE_READ_COMMAND, DATA_REFERENCE_READ_COMMAND,
                  *TRIGGER_COMMANDS, VISIBILITY_READ_COMMAND, LANGUAGE_CATALOG_COMMAND,
@@ -652,6 +659,89 @@ def create_specification(path):
     return options
 
 
+def device_catalog_specification(path):
+    options = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    if not isinstance(options, dict) or options.keys() - {'device', 'include_channels'}:
+        raise ValueError('Device catalog accepts optional device and include_channels')
+    if 'device' in options and not valid_text(options['device']):
+        raise ValueError('Device catalog device filter must be text')
+    if 'include_channels' in options and type(options['include_channels']) is not bool:
+        raise ValueError('Device catalog include_channels must be boolean')
+    return options
+
+
+def data_create_batch_specification(path):
+    options = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    if not isinstance(options, dict) or options.keys() - {'items', 'save', 'allow_dirty'} or 'items' not in options:
+        raise ValueError('Stu data-create-batch requires items and optional save/allow_dirty')
+    items = options['items']
+    if not isinstance(items, list) or not items:
+        raise ValueError('Stu data-create-batch requires a non-empty items list')
+    for key in ('save', 'allow_dirty'):
+        if key in options and type(options[key]) is not bool:
+            raise ValueError(f'Stu data-create-batch {key} must be boolean')
+    for item in items:
+        if (not isinstance(item, dict) or item.keys() - {'name', 'native_type', 'comment', 'unit'}
+                or not valid_page_name(item.get('name')) or type(item.get('native_type')) is not int
+                or item['native_type'] not in (1, 2, 3)):
+            raise ValueError('Each data-create-batch item requires name and native_type in (1, 2, 3)')
+        for meta in ('comment', 'unit'):
+            if meta in item and not valid_text(item[meta]):
+                raise ValueError(f'Each data-create-batch item {meta} must be text')
+    return options
+
+
+def device_freetag_import_specification(path):
+    options = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    allowed = {
+        'device', 'xml_path', 'tags', 'import_all', 'var_prefix',
+        'auto_create_variables', 'bind_variables', 'preserve_existing_bindings',
+        'skip_existing_channels', 'save', 'compile', 'allow_dirty',
+    }
+    if not isinstance(options, dict) or options.keys() - allowed:
+        raise ValueError('Unsupported option in Stu device-freetag-import specification')
+    if not valid_page_name(options.get('device')) or not valid_page_name(options.get('xml_path')):
+        raise ValueError('Stu device-freetag-import requires device and xml_path')
+    if not Path(options['xml_path']).is_absolute():
+        raise ValueError('Stu device-freetag-import xml_path must be an absolute path')
+    for flag in ('import_all', 'auto_create_variables', 'bind_variables', 'preserve_existing_bindings',
+                 'skip_existing_channels', 'save', 'compile', 'allow_dirty'):
+        if flag in options and type(options[flag]) is not bool:
+            raise ValueError(f'Stu device-freetag-import {flag} must be boolean')
+    if 'var_prefix' in options and not valid_text(options['var_prefix']):
+        raise ValueError('Stu device-freetag-import var_prefix must be text')
+    if 'tags' in options:
+        tags = options['tags']
+        if not isinstance(tags, list):
+            raise ValueError('Stu device-freetag-import tags must be a list')
+        for row in tags:
+            if isinstance(row, str):
+                if not valid_page_name(row):
+                    raise ValueError('Each string tag entry must be non-empty text')
+            elif isinstance(row, dict):
+                if (row.keys() - {'tag', 'var_name', 'native_type', 'comment', 'unit'}
+                        or not valid_page_name(row.get('tag'))):
+                    raise ValueError('Each tag object requires tag and optional var_name/native_type/comment/unit')
+                if 'native_type' in row and (type(row['native_type']) is not int or row['native_type'] not in (1, 2, 3)):
+                    raise ValueError('Tag native_type must be 1, 2 or 3')
+                for tfield in ('var_name', 'comment', 'unit'):
+                    if tfield in row and not valid_text(row[tfield]):
+                        raise ValueError(f'Tag {tfield} must be text')
+            else:
+                raise ValueError('Each tags entry must be a string or object')
+    return options
+
+
+def project_save_specification(path):
+    options = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    if not isinstance(options, dict) or options.keys() - {'save_device', 'save_data', 'force'}:
+        raise ValueError('Stu project-save accepts optional save_device, save_data and force')
+    for key in options:
+        if type(options[key]) is not bool:
+            raise ValueError(f'Stu project-save {key} must be boolean')
+    return options
+
+
 BATCH_SPECIFICATIONS = {
     LABEL_COMMAND: label_specification,
     GEOMETRY_COMMAND: geometry_specification,
@@ -660,7 +750,8 @@ BATCH_SPECIFICATIONS = {
 }
 BATCH_COMMANDS = tuple(BATCH_SPECIFICATIONS)
 COMMANDS = (*READ_COMMANDS, 'compile', 'page-view-open', *PAGE_CREATION_COMMANDS, PAGE_GENERATE_COMMAND, *BATCH_COMMANDS,
-            DATA_EDIT_COMMAND, RECIPE_CELL_COMMAND, STRATEGY_EDIT_COMMAND, PAGE_BACKGROUND_EDIT_COMMAND,
+            DATA_EDIT_COMMAND, DATA_CREATE_BATCH_COMMAND, DEVICE_FREETAG_IMPORT_COMMAND, PROJECT_SAVE_COMMAND,
+            RECIPE_CELL_COMMAND, STRATEGY_EDIT_COMMAND, PAGE_BACKGROUND_EDIT_COMMAND,
             PAGE_DESCRIPTION_EDIT_COMMAND, *REFERENCE_RENAME_COMMANDS, VISIBILITY_EDIT_COMMAND, *LANGUAGE_WRITES,
             *PICTURE_WRITES, CONTROL_RENAME_COMMAND, SERIAL_EDIT_COMMAND, RECIPE_RENAME_COMMAND)
 
@@ -1467,6 +1558,14 @@ class Connection:
             request['options'] = recipe_reference_specification(spec, editing=operation == RECIPE_RENAME_COMMAND)
         if operation in (DATA_READ_COMMAND, DATA_EDIT_COMMAND) or operation == DATA_CATALOG_COMMAND and spec is not None:
             request['options'] = data_specification(spec, operation)
+        if operation == DATA_CREATE_BATCH_COMMAND:
+            request['options'] = data_create_batch_specification(spec)
+        if operation == DEVICE_CATALOG_COMMAND and spec is not None:
+            request['options'] = device_catalog_specification(spec)
+        if operation == DEVICE_FREETAG_IMPORT_COMMAND:
+            request['options'] = device_freetag_import_specification(spec)
+        if operation == PROJECT_SAVE_COMMAND and spec is not None:
+            request['options'] = project_save_specification(spec)
         if operation in (RECIPE_READ_COMMAND, RECIPE_CELL_COMMAND):
             request['options'] = recipe_specification(spec, editing=operation == RECIPE_CELL_COMMAND)
         if operation in (STRATEGY_READ_COMMAND, STRATEGY_EDIT_COMMAND):
@@ -1580,7 +1679,9 @@ class Connection:
                        'automatic_retry': False}
             if (is_lifecycle or append_check is not None or requested in PAGE_CREATION_COMMANDS
                      or requested in (PAGE_GENERATE_COMMAND, *PICTURE_WRITES, PICTURE_EXPORT_COMMAND, *LANGUAGE_WRITES, *REFERENCE_RENAME_COMMANDS,
-                                      GEOMETRY_COMMAND, DATA_EDIT_COMMAND, RECIPE_CELL_COMMAND, STRATEGY_EDIT_COMMAND,
+                                      GEOMETRY_COMMAND, DATA_EDIT_COMMAND, DATA_CREATE_BATCH_COMMAND,
+                                      DEVICE_FREETAG_IMPORT_COMMAND, PROJECT_SAVE_COMMAND,
+                                      RECIPE_CELL_COMMAND, STRATEGY_EDIT_COMMAND,
                                       PAGE_BACKGROUND_EDIT_COMMAND, PAGE_DESCRIPTION_EDIT_COMMAND, VISIBILITY_EDIT_COMMAND,
                                       CONTROL_RENAME_COMMAND, SERIAL_EDIT_COMMAND, RECIPE_RENAME_COMMAND)):
                 failure['native_receipt'] = result
@@ -1797,6 +1898,29 @@ def exit_status(result):
         return 0 if language_receipt_matches(receipt, receipt['op']) else 2
     if receipt.get('op') in PICTURE_COMMANDS:
         return 0 if picture_receipt_matches(receipt, receipt['op']) else 2
+    if receipt.get('op') == DEVICE_CATALOG_COMMAND:
+        count, devices = receipt.get('device_count'), receipt.get('devices')
+        verified = (receipt.get('read_only') is True and nonnegative_int32(count)
+                    and isinstance(devices, list) and len(devices) == count)
+        return 0 if verified else 2
+    if receipt.get('op') == DATA_CREATE_BATCH_COMMAND:
+        verified = (receipt.get('native_result_may_be_partial') is not True
+                    and isinstance(receipt.get('items'), list)
+                    and receipt.get('status') in ('created_and_saved', 'created_unsaved', 'already_exists'))
+        return 0 if verified else 2
+    if receipt.get('op') == DEVICE_FREETAG_IMPORT_COMMAND:
+        verified = (receipt.get('native_result_may_be_partial') is not True
+                    and receipt.get('xml_loaded_and_parsed') is True
+                    and receipt.get('tag_tree_updated') is True
+                    and receipt.get('status') in ('imported_and_saved', 'imported_unsaved'))
+        return 0 if verified else 2
+    if receipt.get('op') == PROJECT_SAVE_COMMAND:
+        verified = (receipt.get('native_result_may_be_partial') is not True
+                    and receipt.get('status') in ('project_saved', 'already_clean')
+                    and receipt.get('device_dirty_after') is False
+                    and receipt.get('data_dirty_after') is False
+                    and receipt.get('root_dirty_after') is False)
+        return 0 if verified else 2
     if receipt.get('op') in BATCH_COMMANDS:
         flags = ('view_refresh_verified', 'page_save_verified', 'root_save_verified')
         completed = receipt.get('completed_count')
@@ -1865,7 +1989,7 @@ def main(argv=None):
         if operation == PAGE_DESCRIPTION_EDIT_COMMAND:
             command.add_argument('--spec', required=True, type=Path, help='Exact page and current/requested description')
         if operation in MODULE_SPEC_COMMANDS:
-            command.add_argument('--spec', required=operation not in (DATA_CATALOG_COMMAND, LANGUAGE_CATALOG_COMMAND, PICTURE_CATALOG_COMMAND), type=Path,
+            command.add_argument('--spec', required=operation not in OPTIONAL_SPEC_COMMANDS, type=Path,
                                  help='JSON options from the current native directory or record')
     args = parser.parse_args(argv)
     try:

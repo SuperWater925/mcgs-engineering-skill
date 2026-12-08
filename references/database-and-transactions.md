@@ -173,8 +173,9 @@ pwsh -NoProfile -File .\run.ps1 apply -Project 'D:\工程\当前.MCS' -Manifest 
 | Trigger | 既有iID | lbContext |
 | WndUser | 既有iID | lbObjects |
 | WndControl | 既有iID | lbObjects |
+| WndDevice | 既有非负整数iWndDevID | lbObjects |
 
-`Stgy/0/lbObjects`与`System/StgyAndTrigger/lbContext`要求成对列入。调用者负责使用原生解析器证明两份策略语义同步；`native_tool.py strategy-source`已实现此证明。通用写入器校验SHA与字段范围，不声称能验证任意BLOB的业务语义。
+`Stgy/0/lbObjects`与`System/StgyAndTrigger/lbContext`要求成对列入。调用者负责使用原生解析器证明两份策略语义同步；`native_tool.py strategy-source`已实现此证明。`WndDevice` 行更新目前仅由 `native_tool.py sync-tags-offline` / `run.ps1 sync-plc-offline` 对已识别的 `Inovance_EVOs_Ethernet_FreeTag` 设备窗口执行无损编解码与同步（详见[汇川 PLC 与 FreeTag 同步](plc-freetag-sync.md)），其他未知设备保持原样。通用写入器校验SHA与字段范围，不声称能验证任意BLOB的业务语义。
 
 Stu 和 Pro 使用同一白名单。图片行用 `resources` 先核原生格式、资源身份和非目标内容。两种工程的基础 JSON `create/edit` 共用运行环境，按家族适配归档并执行全表回读。软件发行号仅记录。
 

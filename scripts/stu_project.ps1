@@ -19,8 +19,8 @@ if($Command -notin @('snapshot','compare')){
 . (Join-Path $PSScriptRoot 'project-family.ps1')
 $script:SelectedProvider=$null
 $script:RawTables=@('Alarm','Data','DDEConnection','DDEConnectionPoint','Stgy','System','Trigger','WndControl','WndDevice','WndUser')
-$script:KeyColumns=@{System='strName';Stgy='iStgyID';Trigger='iID';WndUser='iID';WndControl='iID'}
-$script:WriteFields=@{System=@('lbContext');Stgy=@('lbObjects');Trigger=@('lbContext');WndUser=@('lbObjects');WndControl=@('lbObjects')}
+$script:KeyColumns=@{System='strName';Stgy='iStgyID';Trigger='iID';WndUser='iID';WndControl='iID';WndDevice='iWndDevID'}
+$script:WriteFields=@{System=@('lbContext');Stgy=@('lbObjects');Trigger=@('lbContext');WndUser=@('lbObjects');WndControl=@('lbObjects');WndDevice=@('lbObjects')}
 
 function FullPath([string]$Path){return [IO.Path]::GetFullPath($Path)}
 function Need([string]$Value,[string]$Name){if([string]::IsNullOrWhiteSpace($Value)){throw "Missing -$Name"}}
@@ -255,6 +255,7 @@ try{
     if(-not $base.fingerprints[$op.table].Contains($key)){throw 'Manifest target row does not exist.'}
     if($op.table -eq 'System' -and $key -notmatch '^(ObjData|ObjPointerRule|StgyAndTrigger|MCGS_RECIPE_.+|MCGS_PICTURE_DATA_[0-9]+)$'){throw 'System row is outside the editing whitelist.'}
     if($op.table -eq 'Stgy' -and $key -ne '0'){throw 'Only the proven Stgy row 0 strategy-array container is supported.'}
+    if($op.table -eq 'WndDevice' -and $key -notmatch '^[0-9]+$'){throw 'WndDevice updates require a nonnegative integer iWndDevID.'}
     if($op.values.Count -eq 0 -or $op.before.Count -ne $op.values.Count){throw 'Every written field must have one before fingerprint.'}
     foreach($field in $op.values.Keys){
      if($field -notin $script:WriteFields[$op.table] -or -not $op.before.Contains($field) -or -not $base.fingerprints[$op.table][$key].Contains($field)){throw 'Field is outside the fixed whitelist.'}

@@ -93,7 +93,8 @@ Pro 和 Stu 画面使用对应原生入口的 `page-view-open` 激活，以实�
 | 动画列表 | `audit` 读取，`controls` 支持可见条件、已证字段及可编辑列表的增删重排 | 同左 |
 | 从当前模板新增/克隆窗口、页面事件 | `new_window/clone_window`、`new-window` 事务 | 同左；JSON `add_pages` 及 `events` 也已接入 |
 | 模板控件、批量样式、离线预览与文字检查 | 共享 `tools/`；可按指定变量值预览已识别的可见条件 | 同左 |
-| 设备窗口归档 | `device-inspect` 读取设备树和指纹，`edit` 可在新副本切换已识别的空串口父设备波特率 | 同一诊断入口，`edit` 支持[新增串口父设备与切换波特率](references/database-and-transactions.md#pro-通用串口父设备)、[新增默认信捷 XD](references/database-and-transactions.md#pro-信捷-xd-默认子设备)及[原厂通道 CSV 导入及 M/D 地址范围](references/database-and-transactions.md#导入-pro-信捷-xd-原厂通道-csv) |
+| 设备窗口归档 | `device-inspect` 读取设备树和指纹，`edit` 可在新副本切换已识别的空串口父设备波特率；`sync-plc-offline` / `sync-tags-offline` 支持汇川 `Inovance_EVOs_Ethernet_FreeTag` 离线同步（见[FreeTag 同步](references/plc-freetag-sync.md)） | 同一诊断入口，`edit` 支持[新增串口父设备与切换波特率](references/database-and-transactions.md#pro-通用串口父设备)、[新增默认信捷 XD](references/database-and-transactions.md#pro-信捷-xd-默认子设备)及[原厂通道 CSV 导入及 M/D 地址范围](references/database-and-transactions.md#导入-pro-信捷-xd-原厂通道-csv) |
+| 汇川 PLC 标签自动导出与在线 FreeTag 导入 | `plc-export-tags`（`.inoapp` 纯离线 / iFA OpenApi / XML）、`sync-plc-online` 及 `device-catalog`/`data-create-batch`/`device-freetag-import`/`project-save` | 仅 PLC 导出只读可用；Pro 设备导入走各自协议入口 |
 | 历史输入框嵌套长度修复 | `normalize-inputs`，独立主副本精确匹配 | 同左；正常工程无需修复 |
 
 新增按钮和页面的规格、共享工具及新建/克隆的业务区别见[离线控件与页面工厂](references/offline-factories.md)。Pro 普通新增控件使用无旧动作、无旧绑定的模板；显式 `clone_from` / `clone_button` 继承既有控件业务，`clone_window` 继承原控件与事件。`new_window` 未指定的事件参数沿用模板，需空事件时显式给空文本。不能把修改已有按钮的记录当成新增按钮验收。
@@ -131,6 +132,7 @@ Pro 和 Stu 画面使用对应原生入口的 `page-view-open` 激活，以实�
 - 现成控件、策略与配方命令及规格：[有界修改](references/bounded-edits.md)。
 - [按变量状态离线预览](references/native-ui.md#按变量状态离线预览)和[配方曲线](references/recipes-and-preview.md)。
 - PLC 供数、驱动类型码：[PLC 合同](references/plc-handoff.md)。
+- 汇川 PLC 自动导出与 McgsStu FreeTag 离线/在线同步：[FreeTag 同步规格](references/plc-freetag-sync.md)。
 - 统计与 CSV：[统计导出](references/statistics-and-export.md)。
 
 离线编辑授权不包含现场下载、设备写入或运行配方改写。地址/协议缺少依据时如实记待配置。包内来源和文件清单见 `references/source-provenance.json`、`references/package-files.sha256.json`；完整目录可搬移，测试用户工程不打包。

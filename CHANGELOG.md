@@ -1,5 +1,19 @@
 # 更新记录
 
+## 2026-12-08 汇川 PLC 自动导出与 McgsStu FreeTag 离/在线自动同步
+
+- 新增只读 PLC 符号表自动导出入口 `run.ps1 plc-export-tags`（`scripts/plc_export_tags.py`）：支持汇川 InoProShop / iFA `.inoapp` ZIP 工程纯离线直读（不依赖运行中 iFA、不修改源工程），也支持经本机 iFA OpenApi（`127.0.0.1:9000`）或已有 CODESYS / PLCopen XML 导出标准 `<Symbolconfiguration>` XML 与结构化 JSON 清单，并按 GVL、前缀、通配符、正则与标量类型过滤；支持 `MCGS_IFA_TOOL` 环境变量与 `PATH` 自动探测，无硬编码本机路径。
+- 离线路径补齐 `Inovance_EVOs_Ethernet_FreeTag` 设备窗口编解码与单命令同步：
+  - 新增 `scripts/native/mcs_device_freetag.py`（`WndDeviceArchive` / `ObjDataArchive` 逐字节无损解析与重建）、`native_tool.py sync-tags-offline` 与一体化命令 `run.ps1 sync-plc-offline`（`scripts/sync_plc_to_hmi_offline.py`）。
+  - `scripts/stu_project.ps1` 固定写入白名单增补 `WndDevice`（主键 `iWndDevID` 非负整数，仅限 `lbObjects`），保持原有 15 个 AST 导出函数不变；`native_tool.py audit` 新增 FreeTag 设备窗口往返校验与非目标设备透明保留报告。
+  - 新增独立离线回归套件 `scripts/test_offline_freetag_sync.py`（合成工程闭环，覆盖无损往返、新增通道、已有绑定保留、增量更新与类型校验）。
+  - 实测范围（Stu 3.5.3.9198）：脱敏样本对比人工原厂导出+导入全量产物实现 `System/ObjData` 与 `WndDevice/1/lbObjects` 逐字节一致（0 字节差异）；全量与多组增量离线同步副本在隔离 McgsStu 实例中通过原厂 F4 组态检查（0 错、仅保留既有基线警告）及独立重开 12 张表 0 漂移核对。
+- 在线路径补齐 McgsStu 原生无弹窗 FreeTag 导入闭环：
+  - 新增 4 个 Stu 原生业务动作：`device-catalog`（只读设备树与通道回读）、`data-create-batch`（实时数据库标量批量新建）、`device-freetag-import`（复用驱动 `LoadTagFile` + `ParseTagFile` + 通道树同步 + 自动建变量与绑定，全过程零弹窗）、`project-save`（显式保存设备/数据/根文档并核对脏标记归零），以及一体化编排命令 `run.ps1 sync-plc-online`（`scripts/sync_plc_to_hmi_online.py`）。
+  - `assets/stu-native/profile/reference.json` 增补 8 项 RTTI 表、1 项 `data_service` 虚表槽、26 项函数证据与 4 项能力声明；`locate.py` 增加控制流调用点扫描回退、`MCGS_ABI_ADAPTER` 环境变量查找与 `--overwrite` 参数；运行时按真实 RTTI、模块边界与导出解析 FreeTag 驱动 `.ui` 插件，不设版本号或整文件 SHA 白名单。
+  - 实测范围（Stu 3.5.3.9198）：动态定位全部能力 `verified`，新增 4 项 `test_stu_native_client.py` 单元测试通过；隔离实例端到端实测覆盖 iFA 在线增量导出同步与 `.inoapp` 离线导出全量同步，原厂 F4 检查均 0 错，保存后独立重开 12 张表 0 漂移，通道集合与 `ObjData` 变量映射与原厂人工导入基线一致。
+- 本次提交为源码与文档更新，不含预编译二进制引擎或用户工程；详细命令与规格见[汇川 PLC 与 FreeTag 同步](references/plc-freetag-sync.md)及[Stu 原生在线入口](references/stu-native-engineering.md)。本机模拟运行（`native_runtime_simulated=false`）与现场 PLC 实机通信（`field_plc_communication_tested=false`）未在本轮验证范围内。
+
 ## 2026-12-02 离线预览、按钮与设备归档（本地）
 
 - 离线预览可按一个或多个状态文件筛选已识别的 `CAniVisible`。多层括号仅在成对包住完整条件时剥离，复合式保留并标记无法判定。静态输出继续沿用原格式，状态图与诊断报告单独命名。

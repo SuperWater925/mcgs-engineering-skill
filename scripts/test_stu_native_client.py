@@ -1428,6 +1428,57 @@ class StuNativeClientTests(unittest.TestCase):
         self.assertEqual(stu.exit_status(issue), 2)
         self.assertEqual(stu.exit_status(dict(issue, errors=0)), 0)
 
+    def test_device_catalog_accepts_optional_spec_and_verifies_read_only_receipt(self):
+        self.queue.submit.return_value = self.receipt('device-catalog', device_count=1, devices=[{'name': '设备0'}])
+        result = self.execute(stu.DEVICE_CATALOG_COMMAND)
+        self.assertEqual(stu.exit_status(result), 0)
+        spec = self.page_spec({'device': '设备0', 'include_channels': True})
+        filtered = self.execute(stu.DEVICE_CATALOG_COMMAND, spec=spec)
+        self.assertEqual(stu.exit_status(filtered), 0)
+        self.assertEqual(self.queue.submit.call_args_list[-1].args[0]['options'], {'device': '设备0', 'include_channels': True})
+        with self.assertRaisesRegex(ValueError, 'Device catalog'):
+            self.execute(stu.DEVICE_CATALOG_COMMAND, spec=self.page_spec({'include_channels': 'yes'}))
+
+    def test_data_create_batch_validates_scalar_types_and_exit_status(self):
+        spec = self.page_spec({'items': [{'name': '设备0_TagA', 'native_type': 2, 'comment': 'c', 'unit': 'MPa'}], 'save': True})
+        self.queue.submit.return_value = self.receipt(
+            stu.DATA_CREATE_BATCH_COMMAND, read_only=False, status='created_and_saved',
+            native_result_may_be_partial=False, items=[{'name': '设备0_TagA', 'created': True}],
+        )
+        result = self.execute(stu.DATA_CREATE_BATCH_COMMAND, spec=spec)
+        self.assertEqual(stu.exit_status(result), 0)
+        self.assertEqual(stu.exit_status(dict(result, native_result_may_be_partial=True)), 2)
+        with self.assertRaisesRegex(ValueError, 'native_type'):
+            self.execute(stu.DATA_CREATE_BATCH_COMMAND, spec=self.page_spec({'items': [{'name': 'Bad', 'native_type': 9}]}))
+
+    def test_device_freetag_import_validates_options_and_checks_completion(self):
+        xml_abs = str(self.root / 'plc.xml')
+        spec = self.page_spec({
+            'device': '设备0', 'xml_path': xml_abs,
+            'tags': ['Application.GVL.A', {'tag': 'Application.GVL.B', 'var_name': '设备0_B', 'native_type': 2}],
+            'skip_existing_channels': True, 'save': True, 'compile': False,
+        })
+        self.queue.submit.return_value = self.receipt(
+            stu.DEVICE_FREETAG_IMPORT_COMMAND, read_only=False, status='imported_and_saved',
+            native_result_may_be_partial=False, xml_loaded_and_parsed=True, tag_tree_updated=True,
+        )
+        result = self.execute(stu.DEVICE_FREETAG_IMPORT_COMMAND, spec=spec)
+        self.assertEqual(stu.exit_status(result), 0)
+        self.assertEqual(stu.exit_status(dict(result, tag_tree_updated=False)), 2)
+        with self.assertRaisesRegex(ValueError, 'xml_path must be an absolute path'):
+            self.execute(stu.DEVICE_FREETAG_IMPORT_COMMAND, spec=self.page_spec({'device': '设备0', 'xml_path': 'rel.xml'}))
+
+    def test_project_save_checks_clean_dirty_flags_after_save(self):
+        self.queue.submit.return_value = self.receipt(
+            stu.PROJECT_SAVE_COMMAND, read_only=False, status='project_saved',
+            native_result_may_be_partial=False, device_dirty_after=False, data_dirty_after=False, root_dirty_after=False,
+        )
+        result = self.execute(stu.PROJECT_SAVE_COMMAND, spec=self.page_spec({'save_device': True}))
+        self.assertEqual(stu.exit_status(result), 0)
+        self.assertEqual(stu.exit_status(dict(result, device_dirty_after=True)), 2)
+        with self.assertRaisesRegex(ValueError, 'project-save'):
+            self.execute(stu.PROJECT_SAVE_COMMAND, spec=self.page_spec({'unknown': True}))
+
 
 if __name__ == '__main__':
     unittest.main()

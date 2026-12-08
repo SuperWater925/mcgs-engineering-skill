@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $env:PYTHONDONTWRITEBYTECODE='1'
 # PowerShell -File splits an equals-form drive path at the colon before the
 # script sees it. Restore only this known option, for dispatch and forwarding.
@@ -136,7 +136,26 @@ if($args.Count -gt 0 -and $args[0] -eq 'native-hwnd'){
  & $python -B -X utf8 (Join-Path $PSScriptRoot 'scripts/pro_hwnd.py') @hwndArgs
  exit $LASTEXITCODE
 }
-if($args.Count -gt 0 -and $args[0] -in @('audit','controls','resources','strategy-source','recipe-cell','normalize-inputs','batch-edit')){
+if($args.Count -gt 0 -and $args[0] -eq 'plc-export-tags'){
+ $python=if($env:MCGS_PYTHON){$env:MCGS_PYTHON}else{(Get-Command python -ErrorAction Stop).Source}
+ $plcArgs=@($args | Select-Object -Skip 1)
+ & $python -B -X utf8 (Join-Path $PSScriptRoot 'scripts/plc_export_tags.py') @plcArgs
+ exit $LASTEXITCODE
+}
+if($args.Count -gt 0 -and $args[0] -eq 'sync-plc-offline'){
+ $python=if($env:MCGS_PYTHON){$env:MCGS_PYTHON}else{(Get-Command python -ErrorAction Stop).Source}
+ $syncOffArgs=@($args | Select-Object -Skip 1)
+ $env:MCGS_PWSH=(Get-Process -Id $PID).Path
+ & $python -B -X utf8 (Join-Path $PSScriptRoot 'scripts/sync_plc_to_hmi_offline.py') @syncOffArgs
+ exit $LASTEXITCODE
+}
+if($args.Count -gt 0 -and $args[0] -eq 'sync-plc-online'){
+ $python=if($env:MCGS_PYTHON){$env:MCGS_PYTHON}else{(Get-Command python -ErrorAction Stop).Source}
+ $syncOnArgs=@($args | Select-Object -Skip 1)
+ & $python -B -X utf8 (Join-Path $PSScriptRoot 'scripts/sync_plc_to_hmi_online.py') @syncOnArgs
+ exit $LASTEXITCODE
+}
+if($args.Count -gt 0 -and $args[0] -in @('audit','controls','resources','strategy-source','recipe-cell','normalize-inputs','batch-edit','sync-tags-offline')){
  $python=if($env:MCGS_PYTHON){$env:MCGS_PYTHON}else{(Get-Command python -ErrorAction Stop).Source}
  & $python -B -X utf8 (Join-Path $PSScriptRoot 'scripts/native_tool.py') @args
  exit $LASTEXITCODE

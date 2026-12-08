@@ -39,7 +39,8 @@ Stu 和 Pro 共用工程工厂。Stu 可用 `create` 新建空白或模板工程
 | 原生动画列表 | `audit` / `controls` | 离线共用；在线有 `native-animation-plan` |
 | 模板新页、克隆页及事件 | 共享 `new_window/clone_window`、`new-window` | 同左；JSON `add_pages/events` |
 | 模板控件工厂、样式、预览、文字检查、受限新增窗口 | 共用 `tools/` 工具链 | 已接 Pro 变量、封套、模板及受限事务；未知厂商控件保留 |
-| 已打开工程的原生组态 | `native-engineering --family stu`，涵盖页面、控件及已验证的变量、策略、配方和可见动画操作 | `native-engineering`，按已闭合的原生接口支持页面、控件及工程模块 |
+| 已打开工程的原生组态 | `native-engineering --family stu`，涵盖页面、控件及已验证的变量、策略、配方、可见动画、设备目录、FreeTag 导入与显式保存 | `native-engineering`，按已闭合的原生接口支持页面、控件及工程模块 |
+| 汇川 PLC 符号导出与 FreeTag 同步 | `plc-export-tags`（`.inoapp` 离线 / iFA OpenApi）、`sync-plc-offline` 与 `sync-plc-online`，详见[FreeTag 同步](references/plc-freetag-sync.md) | 只读 `plc-export-tags` 可复用 |
 | 原厂保存、检查、关闭重开 | 在线入口分别记录结果 | 在线入口分别记录结果 |
 
 离线字段、命令和规格见[有界修改](references/bounded-edits.md)、[Pro 适配](references/pro-adapter.md)、[共享界面工具](references/ui-tools.md)。离线工厂不提供任意新控件或通用表增删；在线原生能力见[工程入口](references/pro-native-engineering.md)。本技能不提供设备协议生成、PLC 程序开发或现场下载。

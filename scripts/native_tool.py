@@ -259,8 +259,27 @@ def audit(export):
                 if key!='MCGS_RECIPE_'+q.name:raise ValueError('Recipe definition name differs from row key')
                 definitions.append(q.name)
             except (ValueError,UnicodeError) as exc:result['unsupported'].append({'recipe_row':key,'reason':str(exc)})
+    freetag_devices=[];opaque_devices=[]
+    import mcs_device_freetag as ft_codec
+    for (table,key),row in export.rows.items():
+        if table!='WndDevice':continue
+        info=row.get('lbObjects')
+        if not isinstance(info,dict) or 'file' not in info:continue
+        raw_dev=export.blob(table,key,'lbObjects')
+        if b'Inovance_EVOs_Ethernet_FreeTag'.decode('ascii').encode('utf-16le') in raw_dev or b'Inovance_EVOs_Ethernet_FreeTag' in raw_dev:
+            try:
+                doc=ft_codec.WndDeviceArchive.parse(raw_dev)
+                equal(doc.encode(),raw_dev)
+                freetag_devices.append({'row_key':key,'device_name':doc.dev_name.value,'driver':doc.driver_name.value,
+                                        'channel_count':len(doc.channels),'type_count':len(doc.type_tree.types),
+                                        'roundtrip_equal':True})
+            except (ValueError,UnicodeError) as exc:
+                result['unsupported'].append({'table':'WndDevice','key':key,'reason':str(exc)})
+        else:
+            opaque_devices.append({'row_key':key,'bytes':len(raw_dev)})
     result.update(control_types=dict(types),control_archives_checked=dict(counts),known_input_metadata_length_defects=defects,
-                  opaque_plugins_preserved=dict(opaque_plugins),recipe_definition_count=len(definitions),
+                  opaque_plugins_preserved=dict(opaque_plugins),freetag_devices_checked=freetag_devices,
+                  opaque_devices_preserved=opaque_devices,recipe_definition_count=len(definitions),
                   orphan_recipe_definitions_preserved=[n for n in definitions if n not in registered],
                   supported_archives_roundtrip=not result['unsupported'])
     return result
@@ -540,7 +559,7 @@ class ProjectBatchSource:
         self.index={'sha256':baseline,'project_family':family}
         self.fp={'fingerprints':{}}
         self.rows={}
-        for table,key_column in (('WndUser','iID'),('Stgy','iStgyID'),('System','strName')):
+        for table,key_column in (('WndUser','iID'),('Stgy','iStgyID'),('System','strName'),('WndDevice','iWndDevID')):
             for row in data[table]['rows']:
                 key=str(row[key_column])
                 if table=='Stgy' and key!='0':continue
@@ -608,7 +627,7 @@ def batch_edit(export,plan_path,output):
     if out.exists():raise ValueError('Batch output must be a new directory')
     view,proofs=prepare_batch(export,plan_path)
     blobs=[]
-    keys={'System':'strName','Stgy':'iStgyID','WndUser':'iID'}
+    keys={'System':'strName','Stgy':'iStgyID','WndUser':'iID','WndDevice':'iWndDevID'}
     for (table,key,field),raw in sorted(view.changed.items()):
         fingerprint=f'binary:{len(raw)}:{sha(raw)}'
         if fingerprint==export.fp['fingerprints'][table][key][field]:continue
@@ -652,6 +671,58 @@ def normalize_inputs(export,output):
     save(Path(output)/'repairs.json',{'scope':'only nested metadata length prefixes; exact primary/mirror appearance required','controls':changes})
     return result
 
+def sync_tags_offline(export, xml_path, output, *, device_row='1', gvls=None, prefixes=None, globs=None, regexes=None,
+                      explicit_tags=None, xml_mode='auto', bind_mode='native-import', rw_mode='native-rw',
+                      reuse_existing_obj=False):
+    import mcs_device_freetag as ft_codec
+    out=Path(output).resolve()
+    if out.exists():raise ValueError('Output directory must be new')
+    row_key=str(device_row)
+    if ('WndDevice',row_key) not in export.rows:raise ValueError(f'WndDevice row {row_key!r} not found in export')
+    if ('System','ObjData') not in export.rows:raise ValueError('System/ObjData row not found in export')
+    wd_raw=export.blob('WndDevice',row_key,'lbObjects')
+    od_raw=export.blob('System','ObjData','lbContext')
+    plan=ft_codec.plan_freetag_sync(
+        wd_raw=wd_raw, od_raw=od_raw, xml_path=Path(xml_path).resolve(strict=True),
+        gvls=gvls, prefixes=prefixes, globs=globs, regexes=regexes, explicit_tags=explicit_tags,
+        xml_mode=xml_mode, bind_mode=bind_mode, rw_mode=rw_mode, reuse_existing_obj=reuse_existing_obj,
+    )
+    out.mkdir(parents=True, exist_ok=False)
+    operations=[]
+    new_od_raw=plan.pop('new_od_raw')
+    new_wd_raw=plan.pop('new_wd_raw')
+    if new_od_raw != od_raw:
+        od_name='System_ObjData_lbContext.bin'
+        (out/od_name).write_bytes(new_od_raw)
+        operations.append({
+            'action':'update','table':'System','key_column':'strName','key':'ObjData',
+            'before':{'lbContext':export.fp['fingerprints']['System']['ObjData']['lbContext']},
+            'values':{'lbContext':{'blob':od_name,'sha256':sha(new_od_raw)}},
+        })
+    if new_wd_raw != wd_raw:
+        wd_name=f'WndDevice_{row_key}_lbObjects.bin'
+        (out/wd_name).write_bytes(new_wd_raw)
+        operations.append({
+            'action':'update','table':'WndDevice','key_column':'iWndDevID','key':int(row_key),
+            'before':{'lbObjects':export.fp['fingerprints']['WndDevice'][row_key]['lbObjects']},
+            'values':{'lbObjects':{'blob':wd_name,'sha256':sha(new_wd_raw)}},
+        })
+    manifest={'format':'mcgs-native-bounded-update-v1','input_sha256':export.index['sha256'],'operations':operations}
+    save(out/'manifest.json', manifest)
+    proof={
+        **plan,
+        'device_row':int(row_key),
+        'xml_path':str(Path(xml_path).resolve()),
+        'operation_count':len(operations),
+        'source_written':False,
+        'candidate_not_database_reread':True,
+        'native_compile_verified':False,
+        'native_runtime_verified':False,
+    }
+    save(out/'preparation.json', proof)
+    return {'manifest':str(out/'manifest.json'),**proof}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -687,12 +758,39 @@ def main():
     normalize=commands.add_parser('normalize-inputs')
     normalize.add_argument('--export',dest='export_dir',required=True)
     normalize.add_argument('--out',required=True)
+    sync_ft=commands.add_parser('sync-tags-offline',help='Bounded offline Inovance FreeTag WndDevice + ObjData patch generator')
+    sync_ft.add_argument('--export',dest='export_dir',required=True)
+    sync_ft.add_argument('--xml',required=True,help='Standard CODESYS/iFA <Symbolconfiguration> XML file')
+    sync_ft.add_argument('--out',required=True,help='New output directory for manifest.json + BLOBs')
+    sync_ft.add_argument('--device-row',default='1',help='Target WndDevice iWndDevID row key (default 1)')
+    sync_ft.add_argument('--gvl',action='append',default=[],help='Filter by GVL name (repeatable)')
+    sync_ft.add_argument('--tag-prefix',action='append',default=[],help='Filter by PLC/HMI prefix (repeatable)')
+    sync_ft.add_argument('--filter',action='append',default=[],help='Filter by glob wildcard (repeatable)')
+    sync_ft.add_argument('--regex',action='append',default=[],help='Filter by regex (repeatable)')
+    sync_ft.add_argument('--tags-file',help='Optional JSON file (list of tag strings or {tags:[...]}) to explicitly include')
+    sync_ft.add_argument('--xml-mode',choices=['auto','replace-tree','incremental'],default='auto')
+    sync_ft.add_argument('--bind-mode',choices=['native-import','prebound'],default='native-import')
+    sync_ft.add_argument('--rw-mode',choices=['native-rw','from-xml'],default='native-rw')
+    sync_ft.add_argument('--reuse-existing-obj',action='store_true')
     args = parser.parse_args()
     export = Export(args.export_dir)
     if args.command=='audit':result=audit(export)
     elif args.command=='batch-edit':result=batch_edit(export,args.plan,args.out)
     elif args.command=='normalize-inputs':result=normalize_inputs(export,args.out)
     elif args.command=='controls':result=controls_patch(export,load(Path(args.spec)),args.out)
+    elif args.command=='sync-tags-offline':
+        explicit=None
+        if args.tags_file:
+            raw_tags=load(Path(args.tags_file))
+            if isinstance(raw_tags,list):explicit=[t if isinstance(t,str) else (t.get('plc_tag') or t.get('tag')) for t in raw_tags]
+            elif isinstance(raw_tags,dict) and isinstance(raw_tags.get('tags'),list):
+                explicit=[t if isinstance(t,str) else (t.get('plc_tag') or t.get('tag')) for t in raw_tags['tags']]
+            else:raise ValueError('Unsupported --tags-file format')
+            explicit=[t for t in explicit if t]
+        result=sync_tags_offline(export,args.xml,args.out,device_row=args.device_row,gvls=args.gvl,
+                                 prefixes=args.tag_prefix,globs=args.filter,regexes=args.regex,
+                                 explicit_tags=explicit,xml_mode=args.xml_mode,bind_mode=args.bind_mode,
+                                 rw_mode=args.rw_mode,reuse_existing_obj=args.reuse_existing_obj)
     elif args.command=='resources':
         if args.key:result=resource_inspect(export,args.key)
         elif not args.out:raise ValueError('resources --spec requires --out')

@@ -204,6 +204,22 @@ Stu 适配器支持工程身份、页面与控件目录、设计页激活、同�
 
 读取规格填写设备的单段 `path`，例如原厂设备工具箱创建的 `["通用父设备_串口0"]`。编辑追加 `native_id`、`field`（`baud_rate`）、`before` 与 `after`。Stu 3.5.3.9198 当前支持唯一原厂串口父设备，已核对的驱动键为 `通用父设备_串口` 和 `通用串口父设备`。要求零子驱动和零绑定，端口 1、8 位数据、1 位停止、无校验，波特率在 9600 与 19200 之间切换。写入前在同一次请求内验证工程已保存、运行原厂检查，并再次核对工程和设备前像。检查结果保留于 `original_check`。保存后回读设备身份及五项配置。操作只调用组态入口。
 
+## 设备目录、标量批量新建、FreeTag 自动导入与显式保存
+
+```powershell
+& .\run.ps1 native-engineering --family stu --connection $Connection device-catalog --project $Project
+& .\run.ps1 native-engineering --family stu --connection $Connection data-create-batch --project $Project --spec $DataCreateSpec
+& .\run.ps1 native-engineering --family stu --connection $Connection device-freetag-import --project $Project --spec $FreeTagSpec
+& .\run.ps1 native-engineering --family stu --connection $Connection project-save --project $Project --spec $SaveSpec
+& .\run.ps1 sync-plc-online sync --connection $Connection --project $Project --device 设备0 --plc-project $PlcDir --skip-existing-channels --out-dir $OutDir
+```
+
+- `device-catalog` 只读返回设备窗口中的父子设备层级、驱动名、通道数及可选通道清单（`--spec` 可选，支持 `device` 与 `include_channels` 过滤）。
+- `data-create-batch` 在实时数据库中批量新建标量变量（`native_type` 仅接受 `1` 开关、`2` 数值、`3` 字符，可选 `comment`/`unit`/`save`/`allow_dirty`），同名已存在时保留不覆盖。
+- `device-freetag-import` 直接在已连接的 Stu UI 线程调用驱动原生 `LoadTagFile`/`ParseTagFile` 与通道树同步逻辑，零弹窗导入标准 `<Symbolconfiguration>` XML，支持按 `tags` 白名单增量导入或 `import_all` 全量导入、自动创建标量变量并绑定通道，并默认保留已有通道与已有变量绑定。
+- `project-save` 显式保存设备文档、实时数据库与根文档并核对保存后 `device_dirty_after`/`data_dirty_after`/`root_dirty_after` 全部为 `false`。`sync-plc-online` 在 `compile` 之后会自动调用 `project-save` 以固化编译器回填的通道关联状态，消除冷重开漂移。
+- 驱动 `.ui` 插件模块与类对象在运行时按 RTTI、模块范围与导出动态验证，不设版本或整文件 SHA 白名单；完整参数、过滤选项与离线等价入口见[汇川 PLC 与 FreeTag 同步](plc-freetag-sync.md)。
+
 ## 读取和编辑策略源码
 
 ```powershell

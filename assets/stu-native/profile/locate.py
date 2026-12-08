@@ -3,12 +3,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import struct
 import sys
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "pro-native-bridge" / "abi-adapter"))
+_ABI_ADAPTER_CANDIDATES = [
+    HERE.parents[1] / "pro-native-bridge" / "abi-adapter",
+]
+if os.environ.get("MCGS_ABI_ADAPTER"):
+    _ABI_ADAPTER_CANDIDATES.append(Path(os.environ["MCGS_ABI_ADAPTER"]))
+for _candidate in _ABI_ADAPTER_CANDIDATES:
+    if (_candidate / "pe32.py").is_file():
+        sys.path.insert(0, str(_candidate))
+        break
+else:
+    sys.path.insert(0, str(_ABI_ADAPTER_CANDIDATES[0]))
 from pe32 import PE32, import_identity
 from rtti import locate_type
 from x86_signature import normalized_guard_bytes
@@ -121,6 +132,30 @@ def _dispatch_case(image, witness, table_operand, limit_offset, index):
     if slot not in image.relocations:
         raise UnknownRole("declared factory case has no relocated native target")
     return image.u32(slot) - image.image_base
+
+
+def _scan_parent_calls(image, parent_guard, evidence):
+    """Control-flow fallback: scan direct E8 calls in a verified parent guard for a unique callee match."""
+    raw = bytes.fromhex(parent_guard["bytes"])
+    base = parent_guard["rva"]
+    matches = []
+    seen = set()
+    for offset in range(0, len(raw) - 4):
+        if raw[offset] != 0xe8:
+            continue
+        target = base + offset + 5 + struct.unpack_from("<i", raw, offset + 1)[0]
+        if target in seen or not image.is_executable(target):
+            continue
+        seen.add(target)
+        try:
+            matches.append(_from_entry(image, target, evidence))
+        except UnknownRole:
+            continue
+        if len(matches) > 1:
+            break
+    if len(matches) != 1:
+        raise UnknownRole("control-flow scan in parent function did not uniquely prove callee")
+    return matches[0]
 
 
 def _from_entry(image, entry, evidence):
@@ -242,10 +277,13 @@ def build_profile(image):
                 if parent is None:
                     raise UnknownRole("declared native caller is unknown")
                 guard = parent["guards"][-1]
-                if not 0 <= offset <= len(bytes.fromhex(guard["bytes"])) - 5:
-                    raise UnknownRole("declared call lies outside the verified caller")
-                entry = _follow_call(image, guard["rva"] + offset)
-                resolved = _from_entry(image, entry, function)
+                try:
+                    if not 0 <= offset <= len(bytes.fromhex(guard["bytes"])) - 5:
+                        raise UnknownRole("declared call lies outside the verified caller")
+                    entry = _follow_call(image, guard["rva"] + offset)
+                    resolved = _from_entry(image, entry, function)
+                except UnknownRole:
+                    resolved = _scan_parent_calls(image, guard, function)
             elif case:
                 owner, table_operand, limit_offset, index = case
                 parent = profile["functions"].get(owner)
@@ -298,12 +336,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--editor", required=True, type=Path, help="Path to the actual McgsSetStu.exe")
     parser.add_argument("--out", type=Path, help="New JSON output path (default: stdout)")
+    parser.add_argument("--overwrite", action="store_true", help="Allow overwriting an existing --out file")
     args = parser.parse_args()
     try:
         profile = build_profile(PE32(args.editor))
         report = json.dumps(profile, ensure_ascii=False, indent=2) + "\n"
         if args.out:
-            with args.out.open("x", encoding="utf-8", newline="\n") as output:
+            mode = "w" if args.overwrite else "x"
+            with args.out.open(mode, encoding="utf-8", newline="\n") as output:
                 output.write(report)
         else:
             print(report, end="")

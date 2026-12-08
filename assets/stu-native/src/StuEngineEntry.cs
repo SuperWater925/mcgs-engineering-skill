@@ -19,7 +19,9 @@ namespace McgsInternalBridge {
             "ping", "inspect", "capabilities", "page-catalog", "control-catalog", "page-view-open",
             "label-properties-batch", "control-geometry-batch", "control-template-clone-batch", NativeCreateAction, "compile",
             LifecycleRead, LifecycleClose, LifecycleOpen, PageCreateAction, PageCopyAction,
-            DataCatalogAction, DataReadAction, DataEditAction, RecipeCatalogAction, RecipeReadAction, RecipeEditAction,
+            DataCatalogAction, DataReadAction, DataEditAction, DataCreateBatchAction,
+            DeviceCatalogAction, DeviceFreeTagImportAction, ProjectSaveAction,
+            RecipeCatalogAction, RecipeReadAction, RecipeEditAction,
             StrategyCatalogAction, StrategyReadAction, StrategyEditAction, PagePropertiesReadAction, PageBackgroundEditAction,
             VisibilityReadAction, VisibilityEditAction, PageDescriptionReadAction, PageDescriptionEditAction,
             PageReferenceReadAction, PageRenameAction, DataReferenceReadAction, DataRenameAction,
@@ -31,7 +33,9 @@ namespace McgsInternalBridge {
 
         private static readonly string[] PageWrites = {
             "label-properties-batch", "control-geometry-batch", "control-template-clone-batch", NativeCreateAction,
-            PageCreateAction, PageCopyAction, DataEditAction, RecipeEditAction, StrategyEditAction, PageBackgroundEditAction,
+            PageCreateAction, PageCopyAction, DataEditAction, DataCreateBatchAction,
+            DeviceFreeTagImportAction, ProjectSaveAction,
+            RecipeEditAction, StrategyEditAction, PageBackgroundEditAction,
             VisibilityEditAction, PageDescriptionEditAction, PageRenameAction, DataRenameAction,
             LanguageTextEditAction, LanguageAddAction, PictureImportAction, PictureCopyAction, PictureReplaceAction,
             PageGenerateAction, ControlRenameAction, RecipeRenameAction, SerialDeviceEditAction
@@ -178,6 +182,26 @@ namespace McgsInternalBridge {
                         request.TryGetValue("options", out dataOptions);
                         new StuDocument(context).ApplyDataAction(action, window, dataOptions, response);
                         break;
+                    case DataCreateBatchAction:
+                        object dataCreateOptions;
+                        request.TryGetValue("options", out dataCreateOptions);
+                        new StuDocument(context).ApplyDataCreateBatch(dataCreateOptions, response);
+                        break;
+                    case DeviceCatalogAction:
+                        object devCatalogOptions;
+                        request.TryGetValue("options", out devCatalogOptions);
+                        new StuDocument(context).ReadDeviceCatalog(devCatalogOptions, response);
+                        break;
+                    case DeviceFreeTagImportAction:
+                        object devImportOptions;
+                        request.TryGetValue("options", out devImportOptions);
+                        new StuDocument(context).ApplyDeviceFreeTagImport(devImportOptions, response);
+                        break;
+                    case ProjectSaveAction:
+                        object saveOptions;
+                        request.TryGetValue("options", out saveOptions);
+                        new StuDocument(context).ApplyProjectSave(saveOptions, response);
+                        break;
                     case RecipeCatalogAction:
                     case RecipeReadAction:
                     case RecipeEditAction:
@@ -267,7 +291,9 @@ namespace McgsInternalBridge {
             foreach (string feature in new[] { "inspect", "page-catalog", "control-catalog", "page-view-open",
                 "label-properties-batch", "control-geometry-batch", "control-template-clone-batch", NativeCreateAction, "compile",
                 LifecycleRead, LifecycleClose, LifecycleOpen, PageCreateAction, PageCopyAction,
-                DataCatalogAction, DataReadAction, DataEditAction, RecipeCatalogAction, RecipeReadAction, RecipeEditAction,
+                DataCatalogAction, DataReadAction, DataEditAction, DataCreateBatchAction,
+                DeviceCatalogAction, DeviceFreeTagImportAction, ProjectSaveAction,
+                RecipeCatalogAction, RecipeReadAction, RecipeEditAction,
                 StrategyCatalogAction, StrategyReadAction, StrategyEditAction, PagePropertiesReadAction, PageBackgroundEditAction,
                 VisibilityReadAction, VisibilityEditAction, PageDescriptionReadAction, PageDescriptionEditAction,
                 PageReferenceReadAction, PageRenameAction, DataReferenceReadAction, DataRenameAction,
@@ -402,6 +428,29 @@ namespace McgsInternalBridge {
             if (IsDataAction(feature)) {
                 abi.RequireFeature(DataCatalogAction);
                 if (feature == DataEditAction) abi.RequireFeature(DataEditAction);
+                return;
+            }
+            if (feature == DataCreateBatchAction) {
+                abi.RequireFeature(DataCatalogAction);
+                abi.RequireFeature(DataCreateBatchAction);
+                return;
+            }
+            if (feature == DeviceCatalogAction) {
+                abi.RequireFeature(DeviceCatalogAction);
+                return;
+            }
+            if (feature == ProjectSaveAction) {
+                abi.RequireFeature(DataCatalogAction);
+                abi.RequireFeature(DeviceCatalogAction);
+                abi.RequireFeature(ProjectSaveAction);
+                return;
+            }
+            if (feature == DeviceFreeTagImportAction) {
+                abi.RequireFeature(DeviceCatalogAction);
+                abi.RequireFeature(DataCatalogAction);
+                abi.RequireFeature(DataCreateBatchAction);
+                abi.RequireFeature(ProjectSaveAction);
+                abi.RequireFeature(DeviceFreeTagImportAction);
                 return;
             }
             if (IsLifecycleAction(feature)) {
