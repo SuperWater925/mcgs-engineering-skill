@@ -21,6 +21,10 @@ DATA_EDIT_COMMAND = 'data-edit'
 DATA_CREATE_BATCH_COMMAND = 'data-create-batch'
 DEVICE_CATALOG_COMMAND = 'device-catalog'
 DEVICE_FREETAG_IMPORT_COMMAND = 'device-freetag-import'
+DEVICE_S7PLUS_PLAN_COMMAND = 'device-s7plus-plan'
+DEVICE_S7PLUS_IMPORT_COMMAND = 'device-s7plus-import'
+DEVICE_S7PLUS_COMMANDS = (DEVICE_S7PLUS_PLAN_COMMAND, DEVICE_S7PLUS_IMPORT_COMMAND)
+MAX_S7PLUS_SELECTION = 65536
 PROJECT_SAVE_COMMAND = 'project-save'
 RECIPE_CATALOG_COMMAND = 'recipe-catalog'
 RECIPE_READ_COMMAND = 'recipe-read'
@@ -68,15 +72,16 @@ VISIBILITY_READ_COMMAND = 'control-visible-read'
 VISIBILITY_EDIT_COMMAND = 'control-visible-mode-edit'
 VISIBILITY_COMMANDS = (VISIBILITY_READ_COMMAND, VISIBILITY_EDIT_COMMAND)
 OPTIONAL_SPEC_COMMANDS = (DATA_CATALOG_COMMAND, LANGUAGE_CATALOG_COMMAND, PICTURE_CATALOG_COMMAND,
-                          DEVICE_CATALOG_COMMAND, PROJECT_SAVE_COMMAND)
+                          DEVICE_CATALOG_COMMAND, DEVICE_S7PLUS_PLAN_COMMAND, PROJECT_SAVE_COMMAND)
 MODULE_SPEC_COMMANDS = (DATA_CATALOG_COMMAND, DATA_READ_COMMAND, DATA_EDIT_COMMAND, DATA_CREATE_BATCH_COMMAND,
-                        DEVICE_CATALOG_COMMAND, DEVICE_FREETAG_IMPORT_COMMAND, PROJECT_SAVE_COMMAND,
+                        DEVICE_CATALOG_COMMAND, DEVICE_FREETAG_IMPORT_COMMAND, *DEVICE_S7PLUS_COMMANDS, PROJECT_SAVE_COMMAND,
                         RECIPE_READ_COMMAND, RECIPE_CELL_COMMAND, STRATEGY_READ_COMMAND, STRATEGY_EDIT_COMMAND,
                         DATA_REFERENCE_READ_COMMAND, *REFERENCE_RENAME_COMMANDS, TRIGGER_READ_COMMAND, *VISIBILITY_COMMANDS,
                         *LANGUAGE_COMMANDS, *PICTURE_COMMANDS, *CONTROL_REFERENCE_COMMANDS, *SERIAL_COMMANDS,
                         *RECIPE_REFERENCE_COMMANDS)
 READ_COMMANDS = ('inspect', 'capabilities', 'page-catalog', 'control-catalog', lifecycle.PROJECT_STATE,
-                 DATA_CATALOG_COMMAND, DATA_READ_COMMAND, DEVICE_CATALOG_COMMAND, RECIPE_CATALOG_COMMAND, RECIPE_READ_COMMAND,
+                 DATA_CATALOG_COMMAND, DATA_READ_COMMAND, DEVICE_CATALOG_COMMAND, DEVICE_S7PLUS_PLAN_COMMAND,
+                 RECIPE_CATALOG_COMMAND, RECIPE_READ_COMMAND,
                  STRATEGY_CATALOG_COMMAND, STRATEGY_READ_COMMAND, PAGE_PROPERTIES_READ_COMMAND,
                  PAGE_DESCRIPTION_READ_COMMAND, PAGE_REFERENCE_READ_COMMAND, DATA_REFERENCE_READ_COMMAND,
                  *TRIGGER_COMMANDS, VISIBILITY_READ_COMMAND, LANGUAGE_CATALOG_COMMAND,
@@ -388,6 +393,143 @@ def serial_specification(path, editing):
                     or any(type(options[key]) is not int for key in ('before', 'after'))):
         raise ValueError('Stu serial edit requires the current native ID and a change between 9600 and 19200 baud')
     return options
+
+
+def s7plus_specification(path, *, importing):
+    if path is None:
+        return validate_device_s7plus_options({}, importing=importing)
+
+    def unique_fields(pairs):
+        fields = {}
+        for name, value in pairs:
+            if name in fields:
+                raise ValueError(f'Duplicate S7Plus JSON field: {name}')
+            fields[name] = value
+        return fields
+
+    options = json.loads(Path(path).read_text(encoding='utf-8-sig'), object_pairs_hook=unique_fields)
+    return validate_device_s7plus_options(options, importing=importing)
+
+
+def s7plus_plan_counts_match(receipt):
+    rows = receipt.get('channels')
+    fields = ('selected_count', 'planned_channels_added', 'planned_variables_created',
+              'channels_before_count', 'existing_channels_preserved', 'selected_existing_bindings_preserved')
+    if (not isinstance(rows, list) or not rows
+            or not all(nonnegative_int32(receipt.get(field)) for field in fields)
+            or any(not isinstance(row, dict) or type(row.get('existing_channel')) is not bool
+                   or type(row.get('create_variable')) is not bool for row in rows)):
+        return False
+    return (receipt.get('operation_phase') == 'complete'
+            and receipt.get('apply_available') is True and receipt.get('aglink_loaded') is True
+            and receipt['selected_count'] == len(rows)
+            and receipt['planned_channels_added'] == sum(not row['existing_channel'] for row in rows)
+            and receipt['planned_variables_created'] == sum(row['create_variable'] for row in rows)
+            and receipt['existing_channels_preserved'] == receipt['channels_before_count']
+            and receipt['selected_existing_bindings_preserved'] <= sum(row['existing_channel'] for row in rows))
+
+
+def valid_s7plus_text(value, maximum):
+    if not valid_text(value) or not value.strip() or '\r' in value or '\n' in value:
+        return False
+    try:
+        return len(value.encode('utf-16-le')) <= maximum * 2
+    except UnicodeEncodeError:
+        return False
+
+
+def validate_device_s7plus_options(options, *, importing):
+    """Validate and normalize the Siemens driver options for the Stu wire request."""
+    defaults = {
+        'device': '设备0',
+        'import_all': True,
+        'include_udts': False,
+        'skip_existing_channels': True,
+        'auto_create_variables': True,
+        'bind_variables': True,
+    }
+    paths = ('project_file', 'cache_file', 'cache_out')
+    allowed = defaults.keys() | set(paths) | {'path_prefixes', 'tags'}
+    if importing:
+        defaults.update(batch_size=2000, save=False)
+        allowed.update(('batch_size', 'save'))
+    if not isinstance(options, dict) or options.keys() - allowed:
+        raise ValueError('Unsupported option in Stu S7Plus specification')
+    normalized = {**defaults, **options}
+    device = normalized['device']
+    if not valid_s7plus_text(device, 256):
+        raise ValueError('Stu S7Plus device must be non-empty text')
+    for key, default in defaults.items():
+        if type(default) is bool and type(normalized[key]) is not bool:
+            raise ValueError(f'Stu S7Plus {key} must be boolean')
+    for key in paths:
+        if key in options:
+            if not valid_s7plus_text(options[key], 32767):
+                raise ValueError(f'Stu S7Plus {key} must be a text path')
+            path = absolute_path(options[key], f'Stu S7Plus {key}')
+            suffix = path.suffix.casefold()
+            if key == 'project_file' and not re.fullmatch(r'\.ap[0-9]+', suffix):
+                raise ValueError('Stu S7Plus project_file must be an .apNN file; restore TIA archives first')
+            if key != 'project_file' and suffix != '.aglink':
+                raise ValueError(f'Stu S7Plus {key} must use the .aglink extension')
+            normalized[key] = str(path)
+    source_count = sum(key in options for key in ('project_file', 'cache_file'))
+    if source_count > 1:
+        raise ValueError('Stu S7Plus project_file and cache_file are mutually exclusive')
+    if 'cache_out' in options:
+        if not source_count:
+            raise ValueError('Stu S7Plus cache_out requires an input source')
+        source = normalized.get('project_file', normalized.get('cache_file'))
+        if Path(normalized['cache_out']) == Path(source):
+            raise ValueError('Stu S7Plus cache_out must differ from the input source')
+
+    for key in ('project_file', 'cache_file'):
+        if key in options and not Path(normalized[key]).is_file():
+            raise ValueError(f'Stu S7Plus {key} must be an existing file')
+    if 'cache_out' in options:
+        output = Path(normalized['cache_out'])
+        if os.path.lexists(options['cache_out']) or os.path.lexists(output) or not output.parent.is_dir():
+            raise ValueError('Stu S7Plus cache_out must be a new .aglink file in an existing directory')
+
+    filters = {'path_prefixes', 'tags'} & options.keys()
+    if (importing or filters) and source_count != 1:
+        raise ValueError('Stu S7Plus selection requires one source: project_file or cache_file')
+    if source_count and not (normalized['import_all'] or filters):
+        raise ValueError('Stu S7Plus sources require import_all, path_prefixes or tags')
+    if 'path_prefixes' in options:
+        prefixes = options['path_prefixes']
+        if (not isinstance(prefixes, list) or not 1 <= len(prefixes) <= MAX_S7PLUS_SELECTION
+                or any(not valid_s7plus_text(prefix, 32767) for prefix in prefixes)):
+            raise ValueError('Stu S7Plus path_prefixes must be a non-empty list of valid strings')
+        canonical = {prefix.rstrip('.') for prefix in prefixes}
+        if '' in canonical or len(canonical) != len(prefixes):
+            raise ValueError('Stu S7Plus path_prefixes must be non-empty and unique after terminal dots')
+    if 'tags' in options:
+        rows = options['tags']
+        if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_S7PLUS_SELECTION:
+            raise ValueError('Stu S7Plus tags must be a non-empty list within the catalog limit')
+        tags, variable_names = set(), set()
+        for row in rows:
+            if not isinstance(row, dict) or row.keys() - {'tag', 'var_name', 'rw_dir'}:
+                raise ValueError('Each Stu S7Plus tag must be an object with tag and optional var_name and rw_dir')
+            if 'rw_dir' in row and (type(row['rw_dir']) is not int or row['rw_dir'] not in (0, 2)):
+                raise ValueError('Stu S7Plus rw_dir must be 0 (read) or 2 (read/write)')
+            tag = row.get('tag')
+            if not valid_s7plus_text(tag, 32767) or tag in tags:
+                raise ValueError('Each Stu S7Plus tag must be non-empty text and unique')
+            tags.add(tag)
+            if 'var_name' in row:
+                name = row['var_name']
+                if not normalized['bind_variables']:
+                    raise ValueError('Stu S7Plus var_name requires bind_variables')
+                if not valid_s7plus_text(name, 256) or name.casefold() in variable_names:
+                    raise ValueError('Each Stu S7Plus var_name must be non-empty text and unique ignoring case')
+                variable_names.add(name.casefold())
+    if importing:
+        batch_size = normalized['batch_size']
+        if type(batch_size) is not int or not 1 <= batch_size <= 4500:
+            raise ValueError('Stu S7Plus batch_size must be an integer from 1 to 4500')
+    return normalized
 
 
 def valid_serial_path(path):
@@ -750,7 +892,8 @@ BATCH_SPECIFICATIONS = {
 }
 BATCH_COMMANDS = tuple(BATCH_SPECIFICATIONS)
 COMMANDS = (*READ_COMMANDS, 'compile', 'page-view-open', *PAGE_CREATION_COMMANDS, PAGE_GENERATE_COMMAND, *BATCH_COMMANDS,
-            DATA_EDIT_COMMAND, DATA_CREATE_BATCH_COMMAND, DEVICE_FREETAG_IMPORT_COMMAND, PROJECT_SAVE_COMMAND,
+            DATA_EDIT_COMMAND, DATA_CREATE_BATCH_COMMAND, DEVICE_FREETAG_IMPORT_COMMAND, DEVICE_S7PLUS_IMPORT_COMMAND,
+            PROJECT_SAVE_COMMAND,
             RECIPE_CELL_COMMAND, STRATEGY_EDIT_COMMAND, PAGE_BACKGROUND_EDIT_COMMAND,
             PAGE_DESCRIPTION_EDIT_COMMAND, *REFERENCE_RENAME_COMMANDS, VISIBILITY_EDIT_COMMAND, *LANGUAGE_WRITES,
             *PICTURE_WRITES, CONTROL_RENAME_COMMAND, SERIAL_EDIT_COMMAND, RECIPE_RENAME_COMMAND)
@@ -1535,7 +1678,7 @@ class Connection:
             'expected_process_id': self.process_id, 'expected_ui_thread_id': self.thread_id,
             'expected_creation_filetime': self.creation_filetime,
         }
-        if operation in lifecycle.WIRE_ACTIONS:
+        if operation in (*lifecycle.WIRE_ACTIONS, DEVICE_S7PLUS_IMPORT_COMMAND):
             request['expected_engine_sha256'] = self.engine_sha
         if operation in BATCH_COMMANDS:
             request['options'] = BATCH_SPECIFICATIONS[operation](spec)
@@ -1564,6 +1707,8 @@ class Connection:
             request['options'] = device_catalog_specification(spec)
         if operation == DEVICE_FREETAG_IMPORT_COMMAND:
             request['options'] = device_freetag_import_specification(spec)
+        if operation in DEVICE_S7PLUS_COMMANDS:
+            request['options'] = s7plus_specification(spec, importing=operation == DEVICE_S7PLUS_IMPORT_COMMAND)
         if operation == PROJECT_SAVE_COMMAND and spec is not None:
             request['options'] = project_save_specification(spec)
         if operation in (RECIPE_READ_COMMAND, RECIPE_CELL_COMMAND):
@@ -1613,6 +1758,24 @@ class Connection:
         mismatches = [key for key, value in expected.items()
                       if type(result.get(key)) is not type(value) or result.get(key) != value]
         requested = request['op'] if request is not None else None
+        if requested in DEVICE_S7PLUS_COMMANDS and result.get('device') != request['options']['device']:
+            mismatches.append('device')
+        if requested in DEVICE_S7PLUS_COMMANDS and result.get('status') in (
+                'planned', 'imported_and_saved', 'imported_unsaved'):
+            options = request['options']
+            expected_dirs = {row['tag']: row['rw_dir'] for row in options.get('tags', []) if 'rw_dir' in row}
+            if expected_dirs:
+                rows = result.get('channels')
+                actual_dirs = {row['tag']: row.get('rw_dir') for row in rows
+                               if isinstance(row, dict) and isinstance(row.get('tag'), str)} if isinstance(rows, list) else {}
+                if any(type(actual_dirs.get(tag)) is not int or actual_dirs[tag] != direction
+                       for tag, direction in expected_dirs.items()):
+                    mismatches.append('channels.rw_dir')
+            if requested == DEVICE_S7PLUS_IMPORT_COMMAND:
+                if result.get('saved') is not options['save']:
+                    mismatches.append('saved')
+                if type(result.get('batch_size')) is not int or result['batch_size'] != options['batch_size']:
+                    mismatches.append('batch_size')
         append_check = APPENDED_CONTROL_CHECKS.get(requested)
         if requested == 'page-view-open' or append_check is not None:
             if not exact_page(result.get('page_view'), request['options']):
@@ -1677,7 +1840,7 @@ class Connection:
             failure = {'ok': False, 'status': 'native_receipt_identity_mismatch', 'mismatches': mismatches,
                        'request_id': result.get('request_id'), 'queue_request_sha256': result.get('queue_request_sha256'),
                        'automatic_retry': False}
-            if (is_lifecycle or append_check is not None or requested in PAGE_CREATION_COMMANDS
+            if (is_lifecycle or append_check is not None or requested in (*PAGE_CREATION_COMMANDS, *DEVICE_S7PLUS_COMMANDS)
                      or requested in (PAGE_GENERATE_COMMAND, *PICTURE_WRITES, PICTURE_EXPORT_COMMAND, *LANGUAGE_WRITES, *REFERENCE_RENAME_COMMANDS,
                                       GEOMETRY_COMMAND, DATA_EDIT_COMMAND, DATA_CREATE_BATCH_COMMAND,
                                       DEVICE_FREETAG_IMPORT_COMMAND, PROJECT_SAVE_COMMAND,
@@ -1914,6 +2077,28 @@ def exit_status(result):
                     and receipt.get('tag_tree_updated') is True
                     and receipt.get('status') in ('imported_and_saved', 'imported_unsaved'))
         return 0 if verified else 2
+    if receipt.get('op') == DEVICE_S7PLUS_PLAN_COMMAND:
+        verified = (receipt.get('read_only') is True and receipt.get('write_attempted') is False
+                    and receipt.get('native_result_may_be_partial') is False and receipt.get('saved') is False
+                    and (receipt.get('status') == 'driver_probed'
+                         or (receipt.get('status') == 'planned' and s7plus_plan_counts_match(receipt))))
+        return 0 if verified else 2
+    if receipt.get('op') == DEVICE_S7PLUS_IMPORT_COMMAND:
+        status = receipt.get('status')
+        verified = (status in ('imported_and_saved', 'imported_unsaved')
+                    and receipt.get('read_only') is False and receipt.get('write_attempted') is True
+                    and receipt.get('tree_published') is True and receipt.get('bindings_verified') is True
+                    and receipt.get('saved') is (status == 'imported_and_saved')
+                    and s7plus_plan_counts_match(receipt)
+                    and nonnegative_int32(receipt.get('channels_added'))
+                    and receipt['channels_added'] == receipt['planned_channels_added']
+                    and nonnegative_int32(receipt.get('variables_created'))
+                    and receipt['variables_created'] == receipt['planned_variables_created']
+                    and nonnegative_int32(receipt.get('channels_after_count'))
+                    and receipt['channels_after_count'] == receipt['channels_before_count'] + receipt['channels_added']
+                    and nonnegative_int32(receipt.get('bound_channels_after_count'))
+                    and receipt['bound_channels_after_count'] <= receipt['channels_after_count'])
+        return 0 if verified and receipt.get('native_result_may_be_partial') is False else 2
     if receipt.get('op') == PROJECT_SAVE_COMMAND:
         verified = (receipt.get('native_result_may_be_partial') is not True
                     and receipt.get('status') in ('project_saved', 'already_clean')

@@ -1,5 +1,12 @@
 # 更新记录
 
+## 2026-12-12 西门子 TIA 标签导入 McgsStu
+
+- Stu 的 S7-1200/1500 标签驱动新增离线和在线导入。离线入口读取 TIA Openness 符号清单与同源原厂缓存，生成含设备通道和实时数据库绑定的 MCS 副本。两条流程均可预检选点。[命令与示例](references/plc-s7plus-sync.md)
+- 在线入口读取原厂 AGLINK 缓存或受支持的 TIA 工程副本。`device-s7plus-plan` 给出导入计划，`device-s7plus-import` 分批建立通道和绑定。同步命令在原厂 F4 核实零错误后才请求保存，随后回读通道和变量。[Stu 在线入口](references/stu-native-engineering.md)
+- 技能每次使用时只读比较上游 `main`。发现更新后先概括具体变化，请使用者选择更新或继续当前版本。离线时可照常使用本地安装。
+- 在 McgsStu 3.5.3.9198 SP1 与已验证的 G2 驱动上，7,329 个通道的工程冷开后通过原厂 F4，0 错误、0 警告。该驱动冷开统一回报 `rw_dir=2`，现场 PLC 通信仍待验证。文档记录了大批量原厂保存中断后的文件核验与恢复步骤。[G2 实测与恢复说明](references/plc-s7plus-sync.md)
+
 ## 2026-12-08 汇川 PLC 自动导出与 McgsStu FreeTag 离/在线自动同步
 
 - 新增只读 PLC 符号表自动导出入口 `run.ps1 plc-export-tags`（`scripts/plc_export_tags.py`）：支持汇川 InoProShop / iFA `.inoapp` ZIP 工程纯离线直读（不依赖运行中 iFA、不修改源工程），也支持经本机 iFA OpenApi（`127.0.0.1:9000`）或已有 CODESYS / PLCopen XML 导出标准 `<Symbolconfiguration>` XML 与结构化 JSON 清单，并按 GVL、前缀、通配符、正则与标量类型过滤；支持 `MCGS_IFA_TOOL` 环境变量与 `PATH` 自动探测，无硬编码本机路径。

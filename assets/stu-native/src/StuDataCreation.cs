@@ -164,7 +164,8 @@ namespace McgsInternalBridge {
                 string name,
                 int nativeType,
                 string comment,
-                string unit) {
+                string unit,
+                bool preferVectorTail = false) {
                 VariableRecord rec;
                 bool created = false;
                 if (cache.TryGetValue(name, out rec)) {
@@ -178,10 +179,12 @@ namespace McgsInternalBridge {
                     }
                     Require(objPtr != IntPtr.Zero && Abi.IsTable(objPtr, "data_object"),
                         "Stu IVariableService::Create failed to create variable: " + name);
-                    var pointers = ReadVariablePointers(manager);
-                    int idx = -1;
-                    for (int i = pointers.Count - 1; i >= 0; i--) {
-                        if (pointers[i] == objPtr) { idx = i; break; }
+                    int idx = preferVectorTail ? VariableVectorTailIndex(manager, objPtr) : -1;
+                    if (idx < 0) {
+                        var pointers = ReadVariablePointers(manager);
+                        for (int i = pointers.Count - 1; i >= 0; i--) {
+                            if (pointers[i] == objPtr) { idx = i; break; }
+                        }
                     }
                     Require(idx >= 0, "Newly created Stu variable was not found in the variable vector: " + name);
                     rec = ReadVariableRecord(objPtr, idx);
@@ -216,6 +219,24 @@ namespace McgsInternalBridge {
                     CommentUpdated = commentUpdated,
                     UnitUpdated = unitUpdated
                 };
+            }
+
+            private int VariableVectorTailIndex(IntPtr manager, IntPtr newObject) {
+                IntPtr first = context.Ptr(manager, "data_vector_first");
+                IntPtr last = context.Ptr(manager, "data_vector_end");
+                IntPtr end = context.Ptr(manager, "data_vector_capacity");
+                long firstAddress = unchecked((uint)first.ToInt32());
+                long used = (long)unchecked((uint)last.ToInt32()) - firstAddress;
+                long capacity = (long)unchecked((uint)end.ToInt32()) - firstAddress;
+                if (first == IntPtr.Zero || used < IntPtr.Size || used > capacity ||
+                    used > (long)MaxCatalogEntries * IntPtr.Size || used % IntPtr.Size != 0 ||
+                    capacity % IntPtr.Size != 0 ||
+                    StuNativeProfile.Pointer(last, -IntPtr.Size) != newObject ||
+                    context.Ptr(manager, "data_vector_first") != first ||
+                    context.Ptr(manager, "data_vector_end") != last ||
+                    context.Ptr(manager, "data_vector_capacity") != end)
+                    return -1;
+                return (int)(used / IntPtr.Size) - 1;
             }
         }
     }

@@ -69,6 +69,15 @@ jobs:
         run: python scripts/test_stu_factory.py
       - name: 离线工程结构、策略、配方和图库
         run: python -m unittest discover -s scripts -p "test_offline_*.py"
+      - name: S7Plus 同步编排与 TIA 标签导出
+        run: |
+          python -B -X utf8 -m unittest discover -s scripts -p "test_sync_plc_s7plus_cli.py"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B -X utf8 -m unittest discover -s scripts -p "test_sync_plc_to_hmi_online_s7plus.py"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B -X utf8 -m unittest discover -s scripts -p "test_plc_export_tia_tags.py"
+      - name: 技能更新检查
+        run: python -B -X utf8 -m unittest discover -s scripts -p 'test_check_skill_update.py'
       - name: 原厂诊断回执解析
         run: python scripts/test_native_check_result.py
       - name: 技能包与压缩内容校验

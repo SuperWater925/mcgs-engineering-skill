@@ -1406,9 +1406,14 @@ class SymbolEmitter:
 # CLI 入口
 # ---------------------------------------------------------------------------
 def build_arg_parser() -> argparse.ArgumentParser:
+    from plc_export_tia_tags import add_source_arguments
+
     p = argparse.ArgumentParser(
         description="从汇川 iFA 工程（实时 OpenApi / 离线 .inoapp / 离线 PLCopenXML）只读自动导出标准 <Symbolconfiguration> XML 与标签 JSON 清单。"
     )
+    p.add_argument("--driver", choices=("inovance-freetag", "siemens-s7plus"), default="inovance-freetag",
+                   help="符号归档驱动（默认汇川 Inovance FreeTag）")
+    add_source_arguments(p)
     src = p.add_argument_group("数据源（默认使用实时 --addr 模式）")
     src.add_argument("--addr", default=DEFAULT_ADDR, help=f"运行中的 iFA OpenApi gRPC 地址（默认 {DEFAULT_ADDR}）")
     src.add_argument("--device-id", default=None, help="指定 PLC 设备 GUID（默认自动取首个 PLC）")
@@ -1427,7 +1432,25 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    args = build_arg_parser().parse_args(argv)
+    argv_args = list(sys.argv[1:] if argv is None else argv)
+    parser = build_arg_parser()
+    args = parser.parse_args(argv_args)
+
+    if args.driver == "siemens-s7plus":
+        from plc_export_tia_tags import run_export
+
+        iFA_flags = {"--addr", "--device-id", "--ifa-tool", "--inoapp", "--project", "--plcopen",
+                     "--no-inoapp", "--xml-out", "--device-prefix"}
+        if iFA_flags.intersection(arg.split("=", 1)[0] for arg in argv_args):
+            parser.error("Siemens S7Plus 使用 TIA 清单选项，不能混合 iFA 源或 XML 输出")
+        try:
+            return run_export(args)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+
+    if any((args.tia_project, args.tia_plc, args.tia_tags_manifest, args.tia_raw,
+            args.tia_snapshot_evidence)):
+        parser.error("TIA 选项需要 --driver siemens-s7plus")
 
     # 判断运行模式
     if args.plcopen:

@@ -282,4 +282,8 @@ Stu 适配器支持工程身份、页面与控件目录、设计页激活、同�
 
 从本次原厂 `page_description` 取页面身份和说明前值。规格包含 `page_id`、`page` 和各含 `description` 的 `before`、`after`。允许空字符串和换行，最多 32768 个 UTF-16 代码单元。实际写入前核对当前页面前值和内部活动设计页。刷新及保存后回读目标说明和相邻原厂文字，另用独立文件回读核对窗口归档与数据库说明列。
 
+## 西门子 S7Plus 标签同步（阶段二候选）
+
+用 `sync-plc-online sync --driver siemens-s7plus` 为实际使用 `Siemens_S7plus_1200_1500_Tag.ui` 的 Stu 设备预检或同步。底层 `device-s7plus-plan` 和 `device-s7plus-import` 接收 `--spec` JSON。预检读取当前设备和变量目录。同步先以内存模式应用，再以 F4 原厂回执确认零错误，才调用 `project-save`，保存后全量读回通道和变量。使用 `--dry-run` 可保留预检证据。源文件兼容性、具体命令和原厂待验项见 [S7Plus 标签同步](plc-s7plus-sync.md)。
+
 请求超时时查询原请求 ID 和已提交请求的 SHA。用 `request-result --project <同一工程> --id <原 ID> --request-sha256 <原摘要>` 查询当前队列。旧 Pro 专用包可作为配有 Stu 引擎的小更新基底。接收端按当前 Stu 技能源码核对预测的引擎合同和预编译产物。`--no-download` 时使用本地已有的匹配目录或更新包。

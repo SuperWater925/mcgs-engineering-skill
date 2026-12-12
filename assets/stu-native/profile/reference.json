@@ -729,7 +729,8 @@
         "9",
         "11",
         "14",
-        "15"
+        "15",
+        "16"
       ]
     }
   },
@@ -11043,6 +11044,15 @@
       "bytes": "558bec51894dfc8b45fc8b40108be55dc3",
       "reloc_offsets": [],
       "highlow_roles": []
+    },
+    "chl_info_get_s7plus_rw_dir": {
+      "slot": [
+        "chl_info_tag",
+        16
+      ],
+      "bytes": "558bec51894dfc8b45fc8b40308be55dc3",
+      "reloc_offsets": [],
+      "highlow_roles": []
     }
   },
   "capabilities": {
@@ -14621,6 +14631,27 @@
           "device_helper_show_ui",
           294,
           "register_tag_tree"
+        ]
+      ]
+    },
+    "device-s7plus-persisted-direction": {
+      "depends": [
+        "device-catalog"
+      ],
+      "tables": [
+        "chl_info_tag"
+      ],
+      "functions": [
+        "chl_info_get_s7plus_rw_dir"
+      ],
+      "layout": {
+        "chl_info_s7plus_rw_dir": 48
+      },
+      "slot_targets": [
+        [
+          "chl_info_tag",
+          16,
+          "chl_info_get_s7plus_rw_dir"
         ]
       ]
     }

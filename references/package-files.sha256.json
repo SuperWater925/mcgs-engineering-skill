@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "self_excluded": true,
-  "file_count": 673,
-  "descriptor_sha256": "f5298d8fa22c8152214cbfef96ca8d81c5ce136455af5d5f6676a22b19cfd357",
+  "file_count": 696,
+  "descriptor_sha256": "45fe4e433d55e0474b6fd1b748f60852c2a1b4825b9495dcd370a04cea9b9d8a",
   "files": [
     {
       "file": ".gitattributes",
@@ -36,8 +36,8 @@
     },
     {
       "file": ".github/workflows/offline-checks.yml",
-      "bytes": 3300,
-      "sha256": "67fa9c8931ddf559ca3dd93d052dfed2e548aa2043867cb037d2dc16a3b7d4de"
+      "bytes": 3890,
+      "sha256": "fb4e8e4ac18c6c11705ca43e927c9d6b9b75e955c08a40acbec1dc53a1d75b9c"
     },
     {
       "file": ".gitignore",
@@ -2321,8 +2321,8 @@
     },
     {
       "file": "assets/stu-native/profile/reference.json",
-      "bytes": 400928,
-      "sha256": "8d81d034bef6dd3e1d4ee037871b8c1dd26e28de9a236d561d6b88e82f812402"
+      "bytes": 401566,
+      "sha256": "b88a90e2fb0e10f91c021a4e99f345f536b646f7afba33c3dee5df626456ca7e"
     },
     {
       "file": "assets/stu-native/src/build-engine.py",
@@ -2341,8 +2341,8 @@
     },
     {
       "file": "assets/stu-native/src/StuDataCreation.cs",
-      "bytes": 12289,
-      "sha256": "228046b4b2a1838a0de63de09901ddb0af8ce00654983a90efea28b70915d333"
+      "bytes": 13642,
+      "sha256": "bf5c44d38307cc8023188db7151a36f0815e5fb9fd8cee3d936f5f7958ae286c"
     },
     {
       "file": "assets/stu-native/src/StuDataEditing.cs",
@@ -2356,18 +2356,23 @@
     },
     {
       "file": "assets/stu-native/src/StuDeliveryScope.cs",
-      "bytes": 7408,
-      "sha256": "35225a7c408aca32fd810b6d5e4f3e48e250200c767e910bafca045fc26a912f"
+      "bytes": 7501,
+      "sha256": "85dbf2d663215e89ea1453e54ab4308e2b28ea4c69cf9011ba7381fe75bf856f"
     },
     {
       "file": "assets/stu-native/src/StuDeviceCatalog.cs",
-      "bytes": 14991,
-      "sha256": "6fa1dc88d94f47c7d3ea28304564ea58e352c222cfc086e97dbd4c27dfa3bb95"
+      "bytes": 15559,
+      "sha256": "f9a144896d561c5ecbf3ad152ea321e92a9dfab09bc6a5add2d7f99fa359771f"
     },
     {
       "file": "assets/stu-native/src/StuDeviceFreeTagImport.cs",
       "bytes": 56350,
       "sha256": "10d4a812cdfcd5d9f2cf069937076d62433ad6cd7b86aab4189e584dcd5bc905"
+    },
+    {
+      "file": "assets/stu-native/src/StuDeviceS7PlusImport.cs",
+      "bytes": 44085,
+      "sha256": "0d2283e7410774de479915d4d39d3890905b9e759a39e3a359bca23e22949dac"
     },
     {
       "file": "assets/stu-native/src/StuDocument.cs",
@@ -2376,8 +2381,8 @@
     },
     {
       "file": "assets/stu-native/src/StuEngineEntry.cs",
-      "bytes": 31458,
-      "sha256": "4619589f1241710beef6ec42fb8e459d122c546d2aff7815c3b2996c1adc2433"
+      "bytes": 32625,
+      "sha256": "d02697bf63fe7524f7c78fdfaf7076dfa1b24fc003294ade136b558ffb11fbd9"
     },
     {
       "file": "assets/stu-native/src/StuGeometryBatch.cs",
@@ -2480,6 +2485,36 @@
       "sha256": "b4e79ca41f2930a1f4dde54fa10c7a1d9685debf0a6bc05f5187d454eee757a0"
     },
     {
+      "file": "assets/stu-native/src/StuS7PlusCaseFold.cs",
+      "bytes": 56070,
+      "sha256": "42aae79eac35ce8a737b6123870b608c67b718cecdece409e962cd2a6f3a8659"
+    },
+    {
+      "file": "assets/stu-native/src/StuS7PlusCompanion.cs",
+      "bytes": 8685,
+      "sha256": "dd0f4ea70c3b78410e7145bfea0c56bd5d059963c72d1612cc852551940e96d9"
+    },
+    {
+      "file": "assets/stu-native/src/StuS7PlusNative.cs",
+      "bytes": 36509,
+      "sha256": "d69ac997250949a4ee18891bf884423323240dd2eeb81d4ec00f025eb611b371"
+    },
+    {
+      "file": "assets/stu-native/src/StuS7PlusPublish.cs",
+      "bytes": 39791,
+      "sha256": "5f83aca936485554f46f2260117c3e0c0632ef23239c59509d85218e18e2940a"
+    },
+    {
+      "file": "assets/stu-native/src/StuS7PlusRoleBinding.cs",
+      "bytes": 41361,
+      "sha256": "5869c2a7bc22727b0f2834cb0b5bbce2b37ecc26129a00e2c5791a563d4768fd"
+    },
+    {
+      "file": "assets/stu-native/src/StuS7PlusSource.cs",
+      "bytes": 8998,
+      "sha256": "b022732d80796875b033108cec9a963f52cce527bfef98811fa388af1c84ead4"
+    },
+    {
       "file": "assets/stu-native/src/StuSerialDevice.cs",
       "bytes": 16498,
       "sha256": "b4b077667153779d4e09a08f8e06e163efe528a3af41535787ca1ca3f5136aa4"
@@ -2511,8 +2546,8 @@
     },
     {
       "file": "CHANGELOG.md",
-      "bytes": 42594,
-      "sha256": "f61f3c4c54db713702c9b790e2d99854024e02aded6863fd28f997e63ac83da8"
+      "bytes": 43767,
+      "sha256": "a784ef9defafa30dd3c3a9ee2cb6ef449ec314a4a8dfc7b1a55b7d82e009b216"
     },
     {
       "file": "CONTRIBUTING.md",
@@ -2526,8 +2561,8 @@
     },
     {
       "file": "README.md",
-      "bytes": 24665,
-      "sha256": "070a4210cb2cc7325b0a307e944820d6659c66401081df8f29ad9d2d3c84ef31"
+      "bytes": 25426,
+      "sha256": "5262d6ad480117b1b67600725482260533c5fbad8213c2dc6784eaab412c2c4e"
     },
     {
       "file": "references/adaptive-native-location-validation.json",
@@ -2678,6 +2713,11 @@
       "file": "references/plc-handoff.md",
       "bytes": 6707,
       "sha256": "05f5d9b212b2dbc86ad1f8d4cc63679370834b97850edbf9f4b28bdd4c4a812b"
+    },
+    {
+      "file": "references/plc-s7plus-sync.md",
+      "bytes": 12465,
+      "sha256": "02ce67933a72c8c9673a921e5dd19d45f6d1e4dd461702cd1025fbf6a4f969c4"
     },
     {
       "file": "references/portability-review.md",
@@ -2831,8 +2871,8 @@
     },
     {
       "file": "references/stu-native-engineering.md",
-      "bytes": 27534,
-      "sha256": "7e73510d2a1513a64e96b0f99ecff48004a5b5355ccc4a2b3288f3b0e9687f9f"
+      "bytes": 28125,
+      "sha256": "afb80a9100ab8f85cf1b13754c073f0c46a9a4bfb4f682df437014925846aa8c"
     },
     {
       "file": "references/tool-history.json",
@@ -2945,6 +2985,11 @@
       "sha256": "45b7209f2b5b5cca1e9db5d8b259283519a2175cd6e6d04e7441fb5bd4b4663a"
     },
     {
+      "file": "scripts/check_skill_update.py",
+      "bytes": 5387,
+      "sha256": "e2965f1fc3ee13155ba90d77048604b0e46d0c9b87a6c19c5ab3feabbb7391c5"
+    },
+    {
       "file": "scripts/native/animation_edits.py",
       "bytes": 21201,
       "sha256": "dd8d0f7110a0c11c1b4253a22a7cf83b398c1262a2c0e799536ecde3d464adf4"
@@ -2990,6 +3035,11 @@
       "sha256": "97056315c7a1c7314d8e7b7952f0cd989275c5a0f0a8d7b6b08221a8cf4f39a4"
     },
     {
+      "file": "scripts/native/mcs_device_s7plus.py",
+      "bytes": 40152,
+      "sha256": "f38b5c1ec3de4c90457b93e8bb8ac2c0c14b0f40e1ed66f17dc7595bcefab062"
+    },
+    {
       "file": "scripts/native/mcs_file_browser.py",
       "bytes": 2394,
       "sha256": "dccc4ac50da58442f80322609dea81427517b9bc4c427427720e694a4e7103a3"
@@ -3028,6 +3078,36 @@
       "file": "scripts/native/project_family.json",
       "bytes": 87,
       "sha256": "c615610c3d5b3443c3e6e5deda706c2da1afe91266ace416b7633e886f36bebb"
+    },
+    {
+      "file": "scripts/native/s7plus_aglink.py",
+      "bytes": 8780,
+      "sha256": "7a358920396293609cded17b5f7b24ff8c0151930cc31d5418cd5b603fafa6b0"
+    },
+    {
+      "file": "scripts/native/s7plus_channels.py",
+      "bytes": 2562,
+      "sha256": "1020b845d8786aa308cec319e0407197e06a5548c6790365150c6a884ba94fce"
+    },
+    {
+      "file": "scripts/native/s7plus_native_source.py",
+      "bytes": 11663,
+      "sha256": "3aa5ffea9264d6a059e5a5bc2253e7f28d728fece19a45b62df85d83698fc20b"
+    },
+    {
+      "file": "scripts/native/s7plus_probes/AgLinkProbe.cs",
+      "bytes": 3587,
+      "sha256": "0dded4c8a954dd32575980d3f9900985fc718b81878fa9ed16a2ec2dde06b6d7"
+    },
+    {
+      "file": "scripts/native/s7plus_probes/NativeChannelProbe.cs",
+      "bytes": 9967,
+      "sha256": "248d3170763d70cdd4907359179ead6a3ccbd7d7e235f58d567ff09d1625f014"
+    },
+    {
+      "file": "scripts/native/s7plus_probes/NativeTreeProbe.cs",
+      "bytes": 7740,
+      "sha256": "0c46043bb1325e3725954057b7168441b1ad91294f7ed1900ee82b5d1031f6b2"
     },
     {
       "file": "scripts/native/原生界面样式.py",
@@ -3076,8 +3156,8 @@
     },
     {
       "file": "scripts/native_tool.py",
-      "bytes": 49149,
-      "sha256": "8ac5f41f7cc058b0f394da63795522df797a7cf3d306d9bc20ed0648827a33a0"
+      "bytes": 59583,
+      "sha256": "05eea7380f2580d2cf990054a55a0dfd7473a3678eb8f08380814dc0c83efe24"
     },
     {
       "file": "scripts/native_ui_rules.py",
@@ -3086,8 +3166,13 @@
     },
     {
       "file": "scripts/plc_export_tags.py",
-      "bytes": 66757,
-      "sha256": "8a1213b197d8a4ad637f99faec092a3ff56bcd9ff971f51ba1b384050235d395"
+      "bytes": 67900,
+      "sha256": "6cebffcbbeec1fb7c536a239c95e01aca2e0076994f226cd44fa0962d4e05aee"
+    },
+    {
+      "file": "scripts/plc_export_tia_tags.py",
+      "bytes": 28260,
+      "sha256": "f32be7853e45132fc4f88f0f8d602315f2d238e744e5f039ab7df4d0e5cf8d99"
     },
     {
       "file": "scripts/pro_animation_plan.py",
@@ -3131,8 +3216,8 @@
     },
     {
       "file": "scripts/stu_native_client.py",
-      "bytes": 119202,
-      "sha256": "1a04f52418ca9e3aeb1b9644f15b86ba753f7110485f23faf95467ab72d39314"
+      "bytes": 130304,
+      "sha256": "09a0cfa7a18bbf8cfc20cf0149311ea2f49ea0a437daf579c3d9fce54e3e0ab9"
     },
     {
       "file": "scripts/stu_project.ps1",
@@ -3146,13 +3231,18 @@
     },
     {
       "file": "scripts/sync_plc_to_hmi_offline.py",
-      "bytes": 12429,
-      "sha256": "fc7b932b21e37949fe383e162c768bfc35ea0bdbb5a2f2827dad8a9b15f3ab48"
+      "bytes": 24146,
+      "sha256": "7f8dda1063cb9c9dddca887ccabab79c5d19506f5b593703f458042e5de6da96"
     },
     {
       "file": "scripts/sync_plc_to_hmi_online.py",
-      "bytes": 32902,
-      "sha256": "ee905d2b91975f72f5fdcbe48b73fe98a161dd5cfad9c90704a9eada74f4969b"
+      "bytes": 77896,
+      "sha256": "9444b4bd138b7540a1d57f7a6268bcc6db1b7afc9acede5e13b8f91d88523d93"
+    },
+    {
+      "file": "scripts/test_check_skill_update.py",
+      "bytes": 4928,
+      "sha256": "fedf940ae578dd7ce352e4c8400e5923c561ee8a4dc80f3e6f233702daaeb945"
     },
     {
       "file": "scripts/test_native_abi_cache.py",
@@ -3225,6 +3315,11 @@
       "sha256": "4c634561450fc9e1cce4b460d4c88ad825a305ef91d6df7692595614299d7f80"
     },
     {
+      "file": "scripts/test_offline_s7plus_sync.py",
+      "bytes": 25669,
+      "sha256": "d9fe83d271c3cd3f124328f699d1a6975026f0485da299f8a209b009f5e04f52"
+    },
+    {
       "file": "scripts/test_offline_standard_button_actions.py",
       "bytes": 14247,
       "sha256": "6bfcbb779190b72e67220b49e1aac6b78f364a31f49b715c23d0b175f469867d"
@@ -3233,6 +3328,11 @@
       "file": "scripts/test_offline_structure.py",
       "bytes": 93538,
       "sha256": "616b07026ce1ec234ef1bb81583b429de510f4d70ce189cbdb1238ef04e1ec0e"
+    },
+    {
+      "file": "scripts/test_plc_export_tia_tags.py",
+      "bytes": 16087,
+      "sha256": "5933a3f2e0193acc52e3e1a74a51df9ee38e6aac202ca63b060d947c621518d3"
     },
     {
       "file": "scripts/test_pro_animation_plan.py",
@@ -3266,8 +3366,18 @@
     },
     {
       "file": "scripts/test_stu_native_client.py",
-      "bytes": 103570,
-      "sha256": "067f4bc8ece51a9ba90d5719a99971f8a011e41e50cf0256f89a3078b84bb8ba"
+      "bytes": 121188,
+      "sha256": "e111bb4a54ee0d718aa4083d53b25a52c187015e6548031bad6af43029adbc43"
+    },
+    {
+      "file": "scripts/test_sync_plc_s7plus_cli.py",
+      "bytes": 18895,
+      "sha256": "2c6cd0eadd818e1f09db5433b12b5dc79e94aec1a4bb92f41fa24adf2a981214"
+    },
+    {
+      "file": "scripts/test_sync_plc_to_hmi_online_s7plus.py",
+      "bytes": 34109,
+      "sha256": "ea4c6d8ee2be47e8bd182c85a660fc99de567ee572e0709817b6a5107160320e"
     },
     {
       "file": "scripts/test_turnkey_bundle.py",
@@ -3288,6 +3398,11 @@
       "file": "scripts/test_turnkey_publisher_assets.py",
       "bytes": 11955,
       "sha256": "884a720a4c1d460cdb7bfa8cc78ddc32a8280fe61bc90398e410ffcdc61d3bcb"
+    },
+    {
+      "file": "scripts/tia_manifest_model.py",
+      "bytes": 37560,
+      "sha256": "3cbf3ab332c4451c4b4c716b837bf9f5206fa7cf7de04cc70092de935877867b"
     },
     {
       "file": "scripts/turnkey.py",
@@ -3316,8 +3431,8 @@
     },
     {
       "file": "SKILL.md",
-      "bytes": 25368,
-      "sha256": "fe93642cb33e522bf220713f2ec1997013e3d85f4a2a0b57a3ba26e900c37228"
+      "bytes": 27115,
+      "sha256": "a66fb450e0dfc1df904dfddae25728d93e386cfff89bc32d2542921f039c604f"
     },
     {
       "file": "tools/mcgs_preview_visibility.py",

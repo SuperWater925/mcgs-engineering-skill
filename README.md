@@ -39,8 +39,9 @@ Stu 和 Pro 共用工程工厂。Stu 可用 `create` 新建空白或模板工程
 | 原生动画列表 | `audit` / `controls` | 离线共用；在线有 `native-animation-plan` |
 | 模板新页、克隆页及事件 | 共享 `new_window/clone_window`、`new-window` | 同左；JSON `add_pages/events` |
 | 模板控件工厂、样式、预览、文字检查、受限新增窗口 | 共用 `tools/` 工具链 | 已接 Pro 变量、封套、模板及受限事务；未知厂商控件保留 |
-| 已打开工程的原生组态 | `native-engineering --family stu`，涵盖页面、控件及已验证的变量、策略、配方、可见动画、设备目录、FreeTag 导入与显式保存 | `native-engineering`，按已闭合的原生接口支持页面、控件及工程模块 |
+| 已打开工程的原生组态 | `native-engineering --family stu`，涵盖页面、控件及已验证的变量、策略、配方、可见动画、设备目录、FreeTag、S7Plus 导入与显式保存 | `native-engineering`，按已闭合的原生接口支持页面、控件及工程模块 |
 | 汇川 PLC 符号导出与 FreeTag 同步 | `plc-export-tags`（`.inoapp` 离线 / iFA OpenApi）、`sync-plc-offline` 与 `sync-plc-online`，详见[FreeTag 同步](references/plc-freetag-sync.md) | 只读 `plc-export-tags` 可复用 |
+| 西门子 TIA 标签导入 S7-1200/1500 | `sync-plc-offline --driver siemens-s7plus` 生成 MCS 副本，`sync-plc-online sync --driver siemens-s7plus` 导入当前工程。两条流程均可先用 `--dry-run` 查看选点。[S7Plus 同步示例](references/plc-s7plus-sync.md) | 此设备导入仅在 Stu 验证 |
 | 原厂保存、检查、关闭重开 | 在线入口分别记录结果 | 在线入口分别记录结果 |
 
 离线字段、命令和规格见[有界修改](references/bounded-edits.md)、[Pro 适配](references/pro-adapter.md)、[共享界面工具](references/ui-tools.md)。离线工厂不提供任意新控件或通用表增删；在线原生能力见[工程入口](references/pro-native-engineering.md)。本技能不提供设备协议生成、PLC 程序开发或现场下载。
@@ -83,6 +84,10 @@ git clone https://github.com/SuperWater925/mcgs-engineering-skill.git "$env:USER
 ```
 
 目标已存在时，先比较并保全本地修改。保留整个目录结构，不只复制 `SKILL.md`。Codex 中调用 `$mcgs-engineering`，Claude Code 中描述任务，或直接执行命令。
+
+### 每次使用时检查更新
+
+每次使用技能，智能体都会从技能根目录运行 `python -B -X utf8 scripts/check_skill_update.py`，只读比较本机版本和 GitHub 的 `main`。发现新版时会先说明具体变更，再请你选择更新或继续使用当前版本。选择更新后才安装。选择保留当前版本则继续原任务。离线或无法识别本机版本时，可继续使用现有安装。
 
 旧仓库 `mcgs-offline-edit-skill` 地址已由 GitHub 重定向到本仓库。先核提交和实际文件；两者相同时无需重装技能或 Pro，也不用停止绑定。仅在真正迁移旧技能或清理重复安装时，先保全本地修改，将旧副本备份到 `skills` 外，保留一个 `$mcgs-engineering`。已有在线运行资料不自动搬动，技能或仓库更名不要求重建 scope。
 

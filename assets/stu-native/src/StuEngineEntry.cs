@@ -20,7 +20,7 @@ namespace McgsInternalBridge {
             "label-properties-batch", "control-geometry-batch", "control-template-clone-batch", NativeCreateAction, "compile",
             LifecycleRead, LifecycleClose, LifecycleOpen, PageCreateAction, PageCopyAction,
             DataCatalogAction, DataReadAction, DataEditAction, DataCreateBatchAction,
-            DeviceCatalogAction, DeviceFreeTagImportAction, ProjectSaveAction,
+            DeviceCatalogAction, DeviceFreeTagImportAction, S7PlusPlanAction, S7PlusImportAction, ProjectSaveAction,
             RecipeCatalogAction, RecipeReadAction, RecipeEditAction,
             StrategyCatalogAction, StrategyReadAction, StrategyEditAction, PagePropertiesReadAction, PageBackgroundEditAction,
             VisibilityReadAction, VisibilityEditAction, PageDescriptionReadAction, PageDescriptionEditAction,
@@ -34,7 +34,7 @@ namespace McgsInternalBridge {
         private static readonly string[] PageWrites = {
             "label-properties-batch", "control-geometry-batch", "control-template-clone-batch", NativeCreateAction,
             PageCreateAction, PageCopyAction, DataEditAction, DataCreateBatchAction,
-            DeviceFreeTagImportAction, ProjectSaveAction,
+            DeviceFreeTagImportAction, S7PlusImportAction, ProjectSaveAction,
             RecipeEditAction, StrategyEditAction, PageBackgroundEditAction,
             VisibilityEditAction, PageDescriptionEditAction, PageRenameAction, DataRenameAction,
             LanguageTextEditAction, LanguageAddAction, PictureImportAction, PictureCopyAction, PictureReplaceAction,
@@ -83,11 +83,12 @@ namespace McgsInternalBridge {
         }
 
         public static Dictionary<string, object> PrepareRequest(Dictionary<string, object> request) {
-            if (IsLifecycleAction(NativeEngineeringDeliveryLayout.Value(request, "op"))) {
+            string action = NativeEngineeringDeliveryLayout.Value(request, "op");
+            if (IsLifecycleAction(action) || action == S7PlusImportAction || request.ContainsKey("expected_engine_sha256")) {
                 string expected = NativeEngineeringDeliveryLayout.Value(request, "expected_engine_sha256");
                 string assembly = typeof(EngineEntry).Assembly.Location;
                 Require(expected == NativeEngineeringDeliveryLayout.HashFile(assembly),
-                    "The active Stu engine changed since the lifecycle operation was prepared.");
+                    "The active Stu engine changed since the operation was prepared.");
             }
             return request;
         }
@@ -197,6 +198,12 @@ namespace McgsInternalBridge {
                         request.TryGetValue("options", out devImportOptions);
                         new StuDocument(context).ApplyDeviceFreeTagImport(devImportOptions, response);
                         break;
+                    case S7PlusPlanAction:
+                    case S7PlusImportAction:
+                        object s7plusOptions;
+                        request.TryGetValue("options", out s7plusOptions);
+                        new StuDocument(context).RunS7PlusAction(action, scope.RuntimeRoot, s7plusOptions, response);
+                        break;
                     case ProjectSaveAction:
                         object saveOptions;
                         request.TryGetValue("options", out saveOptions);
@@ -292,7 +299,7 @@ namespace McgsInternalBridge {
                 "label-properties-batch", "control-geometry-batch", "control-template-clone-batch", NativeCreateAction, "compile",
                 LifecycleRead, LifecycleClose, LifecycleOpen, PageCreateAction, PageCopyAction,
                 DataCatalogAction, DataReadAction, DataEditAction, DataCreateBatchAction,
-                DeviceCatalogAction, DeviceFreeTagImportAction, ProjectSaveAction,
+                DeviceCatalogAction, DeviceFreeTagImportAction, S7PlusPlanAction, S7PlusImportAction, ProjectSaveAction,
                 RecipeCatalogAction, RecipeReadAction, RecipeEditAction,
                 StrategyCatalogAction, StrategyReadAction, StrategyEditAction, PagePropertiesReadAction, PageBackgroundEditAction,
                 VisibilityReadAction, VisibilityEditAction, PageDescriptionReadAction, PageDescriptionEditAction,
@@ -304,6 +311,8 @@ namespace McgsInternalBridge {
                 try {
                     VerifyFeature(abi, feature);
                     var result = new Dictionary<string, object> { {"state", "located"}, {"native_action_executed", false} };
+                    if (feature == S7PlusPlanAction || feature == S7PlusImportAction)
+                        result["target_driver_binding_required"] = true;
                     if (feature == "control-geometry-batch" || feature == "control-template-clone-batch" || feature == NativeCreateAction) {
                         var classes = new Dictionary<string, object>();
                         int available = 0;
@@ -451,6 +460,15 @@ namespace McgsInternalBridge {
                 abi.RequireFeature(DataCreateBatchAction);
                 abi.RequireFeature(ProjectSaveAction);
                 abi.RequireFeature(DeviceFreeTagImportAction);
+                return;
+            }
+            if (feature == S7PlusPlanAction || feature == S7PlusImportAction) {
+                abi.RequireFeature("device-s7plus-persisted-direction");
+                abi.RequireFeature(DataCatalogAction);
+                if (feature == S7PlusImportAction) {
+                    abi.RequireFeature(DataCreateBatchAction);
+                    abi.RequireFeature(DeviceFreeTagImportAction);
+                }
                 return;
             }
             if (IsLifecycleAction(feature)) {

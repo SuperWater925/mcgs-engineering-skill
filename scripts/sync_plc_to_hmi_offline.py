@@ -4,8 +4,8 @@
 
 严格复用技能内组件：
   1. run.ps1 baseline / compare / apply（受限 ACE 排他事务 + 12 表回读，不改源 .MCS）
-  2. scripts/plc_export_tags.py（支持纯离线 --plc-project/.inoapp、实时 --ifa-addr 与 --xml）
-  3. scripts/native_tool.py sync-tags-offline + audit（四重字节回环证明 + 原生归档审计）
+  2. 汇川支持 iFA、.inoapp 和标准 XML；Siemens 支持隔离 TIA 工程和独立符号清单
+  3. scripts/native_tool.py sync-tags-offline + audit（四重字节证明 + 原生归档审计）
 """
 from __future__ import annotations
 
@@ -25,6 +25,8 @@ SKILL_ROOT = Path(__file__).resolve().parents[1]
 RUN_PS1 = SKILL_ROOT / "run.ps1"
 PLC_EXPORT_PY = SKILL_ROOT / "scripts" / "plc_export_tags.py"
 NATIVE_TOOL_PY = SKILL_ROOT / "scripts" / "native_tool.py"
+SIEMENS = "siemens-s7plus"
+INOVANCE = "inovance-freetag"
 
 
 def sha256_file(path: Path) -> str:
@@ -63,6 +65,148 @@ def run_json(cmd: list[str], step: str) -> tuple[dict[str, Any], float]:
         raise RuntimeError(f"{step} returned non-JSON output: {text[:1200]}") from exc
 
 
+def write_receipt(path: Path, report: dict[str, Any]) -> None:
+    with path.open("x", encoding="utf-8") as output:
+        json.dump(report, output, ensure_ascii=False, indent=2)
+        output.write("\n")
+
+
+def validate_source(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    tia_source = bool(args.tia_project or args.tia_tags_manifest)
+    tia_options = (
+        args.tia_plc or args.aglink_cache or args.cache_receipt or args.import_all
+        or args.include_udts or args.s7plus_driver_dir or args.native_timeout is not None
+        or args.s7plus_direction_policy is not None
+    )
+    if args.driver == INOVANCE:
+        if tia_source or tia_options:
+            parser.error("TIA sources and S7Plus options require --driver siemens-s7plus")
+        if not args.out:
+            parser.error("the following arguments are required: --out")
+        args.xml_mode = args.xml_mode or "auto"
+        args.bind_mode = args.bind_mode or "native-import"
+        args.rw_mode = args.rw_mode or "native-rw"
+        if args.ifa_tool is None:
+            args.ifa_tool = os.environ.get("MCGS_IFA_TOOL", "")
+        return
+    if not tia_source:
+        parser.error("--driver siemens-s7plus requires --tia-project or --tia-tags-manifest")
+    if not args.out and not args.dry_run:
+        parser.error("--out is required for a Siemens commit")
+    if (
+        args.gvl or args.reuse_existing_obj or args.no_inoapp or args.device_id is not None
+        or args.ifa_tool is not None or args.xml_mode is not None or args.bind_mode is not None
+        or args.rw_mode is not None
+    ):
+        parser.error("iFA, GVL and FreeTag mode options are invalid with --driver siemens-s7plus")
+    if args.import_all and (args.tags_file or args.tag_prefix or args.filter or args.regex):
+        parser.error("--import-all cannot be combined with a tag selection or filter")
+    if args.native_timeout is not None and args.native_timeout <= 0:
+        parser.error("--native-timeout must be positive")
+    if not args.device_row.isascii() or not args.device_row.isdecimal() or int(args.device_row) <= 0:
+        parser.error("--device-row must identify a positive WndDevice row")
+    args.device_row = str(int(args.device_row))
+    if args.tia_project and Path(args.tia_project).suffix.casefold() not in {".ap20", ".ap21", ".zap21"}:
+        parser.error("--tia-project requires a saved isolated .ap20, .ap21 or .zap21 project")
+
+
+def siemens_source(args: argparse.Namespace, work_dir: Path) -> tuple[list[str], dict[str, Any]]:
+    command = []
+    if args.tia_tags_manifest:
+        from plc_export_tia_tags import load_manifest, write_manifest
+
+        source = Path(args.tia_tags_manifest).resolve(strict=True)
+        target = work_dir / "02_tia_tags_manifest.json"
+        manifest = load_manifest(source, tia_plc=args.tia_plc)
+        write_manifest(target, manifest)
+        command += ["--tags-manifest", str(target)]
+        receipt = {
+            "mode": "detached_tia_manifest",
+            "source_path": str(source),
+            "source_sha256": sha256_file(source),
+            "manifest_path": str(target),
+            "manifest_sha256": sha256_file(target),
+        }
+    else:
+        source = Path(args.tia_project).resolve(strict=True)
+        command += ["--tia-project", str(source)]
+        receipt = {"mode": "isolated_tia_project", "source_path": str(source)}
+    if args.tia_plc:
+        command += ["--tia-plc", args.tia_plc]
+    for option, value in (
+        ("--aglink-cache", args.aglink_cache),
+        ("--cache-receipt", args.cache_receipt),
+        ("--s7plus-driver-dir", args.s7plus_driver_dir),
+    ):
+        if value:
+            command += [option, str(Path(value).resolve(strict=True))]
+    if args.native_timeout is not None:
+        command += ["--native-timeout", str(args.native_timeout)]
+    if args.import_all:
+        command.append("--import-all")
+    if args.include_udts:
+        command.append("--include-udts")
+    if args.s7plus_direction_policy is not None:
+        command += ["--s7plus-direction-policy", args.s7plus_direction_policy]
+    return command, receipt
+
+
+def siemens_expected_delta(
+    manifest_path: Path, device_row: str, input_sha256: str
+) -> dict[tuple[str, str, str], tuple[str, str]]:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    if manifest["input_sha256"] != input_sha256:
+        raise RuntimeError("Siemens patch was prepared from a different HMI snapshot")
+    allowed = {("System", "ObjData", "lbContext"), ("WndDevice", device_row, "lbObjects")}
+    expected = {}
+    patch_directory = manifest_path.parent.resolve()
+    for operation in manifest["operations"]:
+        for field, value in operation["values"].items():
+            key = (operation["table"], str(operation["key"]), field)
+            if operation["action"] != "update" or key not in allowed or key in expected:
+                raise RuntimeError(f"Unexpected or duplicate Siemens patch field {key!r}")
+            blob = (patch_directory / value["blob"]).resolve(strict=True)
+            if not blob.is_relative_to(patch_directory) or sha256_file(blob) != value["sha256"]:
+                raise RuntimeError(f"Siemens patch BLOB fingerprint does not match {key!r}")
+            expected[key] = (operation["before"][field], f"binary:{blob.stat().st_size}:{value['sha256']}")
+    return expected
+
+
+def verify_siemens_commit(
+    *,
+    expected: dict[tuple[str, str, str], tuple[str, str]],
+    device_row: str,
+    apply: dict[str, Any],
+    audit: dict[str, Any],
+    compare: dict[str, Any],
+    input_sha256: str,
+    output_sha256: str,
+) -> None:
+    hits = [
+        item for item in audit.get("s7plus_devices_checked") or []
+        if str(item.get("row_key")) == device_row
+    ]
+    if len(hits) != 1 or hits[0].get("roundtrip_equal") is not True:
+        raise RuntimeError(f"S7Plus WndDevice row {device_row} did not independently round-trip")
+    checks = ("preflight_passed", "committed", "all_unlisted_fields_unchanged",
+              "all_original_rows_preserved", "all_written_values_reread_equal")
+    if any(apply.get(key) is not True for key in checks):
+        raise RuntimeError("Siemens ACE commit did not confirm all preservation checks")
+    if (
+        apply.get("input_sha256") != input_sha256 or compare.get("left_sha256") != input_sha256
+        or apply.get("output_sha256") != output_sha256 or audit.get("input_sha256") != output_sha256
+        or compare.get("right_sha256") != output_sha256
+    ):
+        raise RuntimeError("Siemens commit, audit and compare receipts disagree with the file hashes")
+    changes = compare.get("changes", [])
+    actual = {
+        (change["table"], str(change["key"]), change["field"]): (change["before"], change["after"])
+        for change in changes if change["action"] == "field_changed"
+    }
+    if actual != expected or len(changes) != len(expected) or compare.get("count") != len(expected):
+        raise RuntimeError("Siemens independent database comparison does not match the bounded patch")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="PLC -> McgsStu HMI 一键离线自动同步（只读源工程，事务副本输出）")
     src = parser.add_mutually_exclusive_group(required=True)
@@ -70,12 +214,23 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("--inoapp", help="直接指定 .inoapp 文件（纯离线）")
     src.add_argument("--ifa-addr", help="运行中的 iFA OpenApi gRPC 地址（例如 http://localhost:9000）")
     src.add_argument("--xml", help="直接使用已有的标准 <Symbolconfiguration> XML 文件")
+    src.add_argument("--tia-project", help="隔离的 TIA .ap20、.ap21 或 .zap21 工程副本")
+    src.add_argument("--tia-tags-manifest", help="独立导出的 Siemens mcgs-plc-tags/v1 JSON 清单")
 
-    parser.add_argument("--ifa-tool", default=os.environ.get("MCGS_IFA_TOOL", ""), help="iFA接口工具.exe 路径（仅 --ifa-addr 需要）")
+    parser.add_argument("--driver", choices=[INOVANCE, SIEMENS], default=INOVANCE)
+    parser.add_argument("--ifa-tool", help="iFA接口工具.exe 路径（仅 --ifa-addr 需要）")
     parser.add_argument("--device-id", help="指定 PLC 设备 GUID（仅 --ifa-addr）")
     parser.add_argument("--no-inoapp", action="store_true", help="实时 --ifa-addr 模式禁用本地 .inoapp 补全")
+    parser.add_argument("--tia-plc", help="核对所选 Siemens PLC")
+    cache = parser.add_mutually_exclusive_group()
+    cache.add_argument("--aglink-cache", help="已验证的 Siemens AGLINK 文件")
+    cache.add_argument("--cache-receipt", help="同源 AGLINK 缓存的生成回执")
+    parser.add_argument("--s7plus-driver-dir", help="Siemens 符号驱动目录，默认沿用设备 UI 路径")
+    parser.add_argument("--native-timeout", type=int, help="Siemens 独立符号进程的超时秒数")
+    parser.add_argument("--import-all", action="store_true", help="导入 Siemens 已核对的全部数据路径")
+    parser.add_argument("--include-udts", action="store_true", help="显式包含 Siemens UDT 定义路径")
     parser.add_argument("--hmi", required=True, help="输入源 McgsStu .MCS 路径（严格只读）")
-    parser.add_argument("--out", required=True, help="输出新 .MCS 副本路径（必须是全新路径）")
+    parser.add_argument("--out", help="输出新 .MCS 副本路径（Siemens 仅预检时可省略）")
     parser.add_argument("--work-dir", help="可选中间工作目录（默认在系统临时目录创建并在成功后保留或指定输出）")
     parser.add_argument("--device-row", default="1", help="WndDevice 主键 iWndDevID（默认 1）")
     parser.add_argument("--gvl", action="append", default=[], help="按 GVL 名筛选（可重复）")
@@ -83,20 +238,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--filter", action="append", default=[], help="按通配符筛选（可重复）")
     parser.add_argument("--regex", action="append", default=[], help="按正则筛选（可重复）")
     parser.add_argument("--tags-file", help="指定要导入的标签列表 JSON")
-    parser.add_argument("--xml-mode", choices=["auto", "replace-tree", "incremental"], default="auto")
-    parser.add_argument("--bind-mode", choices=["native-import", "prebound"], default="native-import")
-    parser.add_argument("--rw-mode", choices=["native-rw", "from-xml"], default="native-rw")
+    parser.add_argument("--xml-mode", choices=["auto", "replace-tree", "incremental"])
+    parser.add_argument("--bind-mode", choices=["native-import", "prebound"])
+    parser.add_argument("--rw-mode", choices=["native-rw", "from-xml"])
+    parser.add_argument("--s7plus-direction-policy", choices=["tia", "native"],
+                        help="西门子通道方向：按 TIA 权限收窄（默认），或沿用原生驱动方向")
     parser.add_argument("--reuse-existing-obj", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="仅预检并生成 manifest，不写入输出 .MCS")
     args = parser.parse_args(argv)
+    validate_source(parser, args)
+    siemens = args.driver == SIEMENS
 
     t_total = time.perf_counter()
     hmi_src = Path(args.hmi).resolve(strict=True)
-    hmi_out = Path(args.out).resolve()
-    if hmi_out.exists():
+    hmi_out = Path(args.out).resolve() if args.out else None
+    if hmi_out is not None and hmi_out.exists():
         raise FileExistsError(f"输出 .MCS 已存在，拒绝覆盖: {hmi_out}")
     if hmi_out == hmi_src:
         raise ValueError("输出路径不可与输入源工程相同")
+    if siemens and hmi_out is not None and hmi_out.suffix.casefold() != ".mcs":
+        raise ValueError("Siemens offline output must use the .MCS extension")
 
     pwsh = resolve_pwsh()
     py = sys.executable
@@ -106,23 +267,36 @@ def main(argv: list[str] | None = None) -> int:
     if args.work_dir:
         work_dir = Path(args.work_dir).resolve()
         work_dir.mkdir(parents=True, exist_ok=True)
+    elif siemens:
+        work_dir = Path(tempfile.mkdtemp(prefix="mcgs-s7plus-offline-"))
     else:
         temp_ctx = tempfile.TemporaryDirectory(prefix="mcgs-sync-offline-")
         work_dir = Path(temp_ctx.name)
 
     try:
+        if siemens:
+            stage_paths = (
+                "01_baseline", "02_tia_tags_manifest.json", "03_patch", "04_after_export",
+                "05_audit.json", "06_compare.json", "report.json", "preflight_not_written.MCS",
+            )
+            occupied = [name for name in stage_paths if (work_dir / name).exists()]
+            if occupied:
+                raise FileExistsError(f"Siemens work directory already has stage data: {', '.join(occupied)}")
         report: dict[str, Any] = {
             "ok": False,
             "mode": "offline_plc_to_hmi_sync",
             "hmi_source": str(hmi_src),
             "hmi_source_sha256": src_sha_before,
-            "hmi_output": str(hmi_out),
+            "hmi_output": str(hmi_out) if hmi_out is not None else None,
             "stages": {},
             "source_written": False,
             "native_compile_verified": False,
             "native_runtime_verified": False,
             "physically_tested": False,
         }
+        if siemens:
+            report["driver_family"] = SIEMENS
+            report["work_directory"] = str(work_dir)
 
         # Stage 1: Baseline read-only snapshot & export
         base_dir = work_dir / "01_baseline"
@@ -132,6 +306,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         export_dir = Path(base_res["export_directory"])
         snapshot_mcs = Path(base_res["snapshot"])
+        if siemens and base_res["sha256"] != src_sha_before:
+            raise RuntimeError("Source HMI snapshot hash changed during baseline")
         report["stages"]["baseline"] = {
             "elapsed_s": base_dt,
             "sha256": base_res["sha256"],
@@ -139,7 +315,10 @@ def main(argv: list[str] | None = None) -> int:
         }
 
         # Stage 2: PLC symbol export (or direct XML)
-        if args.xml:
+        if siemens:
+            siemens_args, plc_source = siemens_source(args, work_dir)
+            report["stages"]["plc_export"] = plc_source
+        elif args.xml:
             xml_path = Path(args.xml).resolve(strict=True)
             report["stages"]["plc_export"] = {"mode": "direct_xml", "xml_path": str(xml_path), "elapsed_s": 0.0}
         else:
@@ -177,13 +356,14 @@ def main(argv: list[str] | None = None) -> int:
         patch_cmd = [
             py, "-B", "-X", "utf8", str(NATIVE_TOOL_PY), "sync-tags-offline",
             "--export", str(export_dir),
-            "--xml", str(xml_path),
-            "--out", str(patch_dir),
-            "--device-row", str(args.device_row),
-            "--xml-mode", args.xml_mode,
-            "--bind-mode", args.bind_mode,
-            "--rw-mode", args.rw_mode,
         ]
+        if not siemens:
+            patch_cmd += ["--xml", str(xml_path)]
+        patch_cmd += ["--out", str(patch_dir), "--device-row", str(args.device_row)]
+        if siemens:
+            patch_cmd += ["--driver", SIEMENS, *siemens_args]
+        else:
+            patch_cmd += ["--xml-mode", args.xml_mode, "--bind-mode", args.bind_mode, "--rw-mode", args.rw_mode]
         for g in args.gvl:
             patch_cmd += ["--gvl", g]
         for p in args.tag_prefix:
@@ -199,11 +379,26 @@ def main(argv: list[str] | None = None) -> int:
 
         patch_res, patch_dt = run_json(patch_cmd, "sync-tags-offline")
         report["stages"]["patch"] = {"elapsed_s": patch_dt, **patch_res}
+        if siemens:
+            patch_manifest = Path(patch_res["manifest"]).resolve(strict=True)
+            if not patch_manifest.is_relative_to(patch_dir.resolve()):
+                raise RuntimeError("Siemens patch manifest is outside its work directory")
+            expected_delta = siemens_expected_delta(patch_manifest, args.device_row, src_sha_before)
+            if (
+                patch_res.get("driver_family") != SIEMENS or str(patch_res.get("device_row")) != args.device_row
+                or patch_res.get("operation_count") != len(expected_delta)
+                or patch_res.get("changed") != bool(expected_delta)
+            ):
+                raise RuntimeError("Siemens patch receipt disagrees with the source, target or manifest")
 
         if not patch_res.get("changed"):
+            if siemens and sha256_file(hmi_src) != src_sha_before:
+                raise RuntimeError("Source HMI file SHA-256 changed unexpectedly")
             report["ok"] = True
             report["status"] = "no_changes"
             report["elapsed_s"] = round(time.perf_counter() - t_total, 3)
+            if siemens:
+                write_receipt(work_dir / "report.json", report)
             print(json.dumps(report, ensure_ascii=False, indent=2))
             return 0
 
@@ -213,12 +408,17 @@ def main(argv: list[str] | None = None) -> int:
             pwsh, "-NoProfile", "-File", str(RUN_PS1), "apply",
             "-Project", str(snapshot_mcs),
             "-Manifest", str(patch_res["manifest"]),
-            "-Out", str(hmi_out),
+            "-Out", str(hmi_out if hmi_out is not None else (work_dir / "preflight_not_written.MCS")),
         ]
         if not args.dry_run:
             apply_cmd += ["-Commit", "-ExportAfter", str(after_export_dir)]
         apply_res, apply_dt = run_json(apply_cmd, "apply")
         report["stages"]["apply"] = {"elapsed_s": apply_dt, **apply_res}
+        if siemens and (
+            apply_res.get("preflight_passed") is not True
+            or apply_res.get("committed") is not (not args.dry_run)
+        ):
+            raise RuntimeError("Siemens ACE apply did not confirm the requested operation")
 
         # Stage 5: Independent 12-table audit + compare + source SHA invariance check
         if not args.dry_run:
@@ -240,15 +440,28 @@ def main(argv: list[str] | None = None) -> int:
                 "freetag_devices_checked": audit_res.get("freetag_devices_checked"),
             }
             report["stages"]["compare"] = {"elapsed_s": cmp_dt, "count": cmp_res.get("count"), "changes": cmp_res.get("changes")}
+            if siemens:
+                report["stages"]["audit"]["s7plus_devices_checked"] = audit_res.get("s7plus_devices_checked")
+                write_receipt(work_dir / "05_audit.json", audit_res)
+                write_receipt(work_dir / "06_compare.json", cmp_res)
             if audit_res.get("supported_archives_roundtrip") is not True:
                 raise RuntimeError("Post-commit native_tool audit failed")
             if sha256_file(hmi_src) != src_sha_before:
                 raise RuntimeError("Source HMI file SHA-256 changed unexpectedly")
             report["output_sha256"] = sha256_file(hmi_out)
+            if siemens:
+                verify_siemens_commit(
+                    expected=expected_delta, device_row=args.device_row, apply=apply_res, audit=audit_res,
+                    compare=cmp_res, input_sha256=src_sha_before, output_sha256=report["output_sha256"],
+                )
+        elif siemens and sha256_file(hmi_src) != src_sha_before:
+            raise RuntimeError("Source HMI file SHA-256 changed unexpectedly")
 
         report["ok"] = True
         report["status"] = "preflight_only" if args.dry_run else "committed_and_verified"
         report["elapsed_s"] = round(time.perf_counter() - t_total, 3)
+        if siemens:
+            write_receipt(work_dir / "report.json", report)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
     finally:

@@ -10,14 +10,16 @@ namespace McgsInternalBridge {
     internal sealed class NativeEngineeringDeliveryLayout {
         internal const string ExpectedConfigurationSha256 = "runtime:mcgs-portable-engine/v1";
         internal const string PortableEngineContract = "mcgs-portable-engine/v1";
-        internal readonly string Sha256, EditorExecutable, ProfileSha256;
+        internal readonly string Sha256, EditorExecutable, ProfileSha256, RuntimeRoot;
         internal readonly byte[] Profile;
 
-        private NativeEngineeringDeliveryLayout(string sha256, string editorExecutable, string profileSha256, byte[] profile) {
+        private NativeEngineeringDeliveryLayout(string sha256, string editorExecutable, string profileSha256,
+            byte[] profile, string runtimeRoot) {
             Sha256 = sha256;
             EditorExecutable = editorExecutable;
             ProfileSha256 = profileSha256;
             Profile = profile;
+            RuntimeRoot = runtimeRoot;
         }
 
         internal static NativeEngineeringDeliveryLayout Load() {
@@ -57,7 +59,7 @@ namespace McgsInternalBridge {
             byte[] profile = ReadLocal(profileFile, 1048576);
             string profileSha = HashBytes(profile);
             Require(profileSha == Value(binding, "profile_index_sha256"), "Stu role index SHA differs.");
-            return new NativeEngineeringDeliveryLayout(HashBytes(data), editor, profileSha, profile);
+            return new NativeEngineeringDeliveryLayout(HashBytes(data), editor, profileSha, profile, runtime);
         }
 
         private static Dictionary<string, object> Parse(byte[] data) {

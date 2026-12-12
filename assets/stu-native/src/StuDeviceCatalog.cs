@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 
 namespace McgsInternalBridge {
     public static partial class EngineEntry {
@@ -8,7 +9,8 @@ namespace McgsInternalBridge {
 
         private sealed partial class StuDocument {
             private sealed class ChannelRecord {
-                internal int VectorIndex, ChIndex, VarType, DataType, RwDir;
+                internal IntPtr Info;
+                internal int VectorIndex, ChIndex, VarType, DataType, RwDir, LegacyRwDir;
                 internal string TagName, VarName, ExtraName, Comment;
 
                 internal Dictionary<string, object> Value() {
@@ -182,7 +184,8 @@ namespace McgsInternalBridge {
                         rec.DataNotifyModel = StuNativeProfile.ReadByte(rec.DataTagPointer, Abi.Offset("device_data_notify_model"));
                         rec.DataModifiedFlag = StuNativeProfile.ReadByte(rec.DataTagPointer, Abi.Offset("device_data_modified"));
                         if (readChannels)
-                            rec.Channels = ReadDeviceChannels(rec.DataTagPointer);
+                            rec.Channels = ReadDeviceChannels(rec.DataTagPointer,
+                                String.Equals(Path.GetFileName(rec.UiPath), S7PlusDriverName, StringComparison.OrdinalIgnoreCase));
                     }
                 }
                 output.Add(rec);
@@ -199,8 +202,9 @@ namespace McgsInternalBridge {
                 }
             }
 
-            private List<ChannelRecord> ReadDeviceChannels(IntPtr dataTagPtr) {
+            private List<ChannelRecord> ReadDeviceChannels(IntPtr dataTagPtr, bool s7plus = false) {
                 Abi.CheckTable(dataTagPtr, "device_data_tag");
+                if (s7plus) Abi.RequireFeature("device-s7plus-persisted-direction");
                 IntPtr first = context.Ptr(dataTagPtr, "device_data_channels_first");
                 IntPtr last = context.Ptr(dataTagPtr, "device_data_channels_last");
                 IntPtr end = context.Ptr(dataTagPtr, "device_data_channels_end");
@@ -221,12 +225,14 @@ namespace McgsInternalBridge {
                     if (chlPtr == IntPtr.Zero) continue;
                     if (!checkedFirst) {
                         Abi.CheckTable(chlPtr, "chl_info_tag");
+                        if (s7plus) Abi.CheckSlot(chlPtr, "chl_info_tag", 16, "chl_info_get_s7plus_rw_dir");
                         checkedFirst = true;
                     } else {
                         Require(Abi.IsTable(chlPtr, "chl_info_tag"),
                             "An original Stu tag channel has an unexpected native class.");
                     }
                     channels.Add(new ChannelRecord {
+                        Info = chlPtr,
                         VectorIndex = i,
                         ChIndex = context.Word(chlPtr, "chl_info_ch_index"),
                         TagName = context.Text(chlPtr, "chl_info_tag_name"),
@@ -234,7 +240,8 @@ namespace McgsInternalBridge {
                         ExtraName = context.Text(chlPtr, "chl_info_extra_name"),
                         VarType = context.Word(chlPtr, "chl_info_var_type"),
                         DataType = context.Word(chlPtr, "chl_info_data_type"),
-                        RwDir = context.Word(chlPtr, "chl_info_rw_dir"),
+                        RwDir = context.Word(chlPtr, s7plus ? "chl_info_s7plus_rw_dir" : "chl_info_rw_dir"),
+                        LegacyRwDir = context.Word(chlPtr, "chl_info_rw_dir"),
                         Comment = context.Text(chlPtr, "chl_info_comment")
                     });
                 }

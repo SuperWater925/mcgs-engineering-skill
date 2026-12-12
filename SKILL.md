@@ -9,6 +9,19 @@ description: 在同一环境中离线检查和修改 McgsStu MCS 与 McgsPro MCP
 
 一个技能、一个 `run.ps1` 入口，共用 Windows、PowerShell 7 和 Python 3.11+；离线数据库层用同位数 ACE 16.0/12.0，Pro 纯在线不要求 ACE。不再要求 Pro 使用 32 位 PowerShell 5.1 / Jet。源代码技能不含厂商 DLL、用户工程、私有账户或密码；另行交付的完整整合包可含保留许可的完整安装介质、统一便携运行时和预编译自有引擎。空白工厂模板仅保留原厂默认权限结构，密码字段空。安装及命令见[统一环境](references/environment-and-tools.md)。
 
+## 每次使用时检查仓库更新
+
+每次调用本技能，先在当前技能根目录执行只读检查 `python -B -X utf8 scripts/check_skill_update.py`。默认比较本机技能与上游 GitHub 仓库的 `main`。按 JSON 返回的状态继续。
+
+| 状态 | 智能体应做什么 |
+| --- | --- |
+| `updated` | 用中文概括本地版本至远端版本之间的功能变化与修复，附可核对的提交或比较链接。询问用户是现在更新技能，还是继续使用当前版本。只有用户明确选择更新才按原安装方式更新，先保全本地改动。用户选择继续使用当前版本时，直接办理原任务。 |
+| `current` | 沿用当前版本继续原任务。 |
+| `unavailable` | 说明此次无法读取仓库状态，继续使用本地技能。离线任务照常进行。 |
+| `unknown` | 说明现有证据不足以判断本机版本，保留本地安装并继续原任务。 |
+| `local_newer` | 说明本机版本领先远端，沿用本机版本。 |
+| `diverged` | 说明本机与远端各有改动，保留本地版本继续原任务。若用户要求合并，先核对差异。 |
+
 ## 完整包首次使用
 
 从 GitHub 仓库或轻量源码技能包安装到任意智能体（包括 WorkBuddy）时，`turnkey inventory` 先只读发现本机软件，无需在技能上级目录创建 `bundle.json`。在线任务使用 `run.ps1 turnkey fetch-bundle --family stu` 或 `--family pro` 查找已装整合包及匹配的预编译引擎。`setup` 和 `prepare-online` 会按所选产品匹配，可复用现有基底并应用小更新包。已有完整 ZIP 可设置 `MCGS_BUNDLE_ARCHIVE`，已有解压目录可用 `--bundle-root`。无法获取时报告具体缺少的预编译组件与已知下载位置。旧仓库名重定向时沿用同一个仓库。
@@ -95,6 +108,7 @@ Pro 和 Stu 画面使用对应原生入口的 `page-view-open` 激活，以实�
 | 模板控件、批量样式、离线预览与文字检查 | 共享 `tools/`；可按指定变量值预览已识别的可见条件 | 同左 |
 | 设备窗口归档 | `device-inspect` 读取设备树和指纹，`edit` 可在新副本切换已识别的空串口父设备波特率；`sync-plc-offline` / `sync-tags-offline` 支持汇川 `Inovance_EVOs_Ethernet_FreeTag` 离线同步（见[FreeTag 同步](references/plc-freetag-sync.md)） | 同一诊断入口，`edit` 支持[新增串口父设备与切换波特率](references/database-and-transactions.md#pro-通用串口父设备)、[新增默认信捷 XD](references/database-and-transactions.md#pro-信捷-xd-默认子设备)及[原厂通道 CSV 导入及 M/D 地址范围](references/database-and-transactions.md#导入-pro-信捷-xd-原厂通道-csv) |
 | 汇川 PLC 标签自动导出与在线 FreeTag 导入 | `plc-export-tags`（`.inoapp` 纯离线 / iFA OpenApi / XML）、`sync-plc-online` 及 `device-catalog`/`data-create-batch`/`device-freetag-import`/`project-save` | 仅 PLC 导出只读可用；Pro 设备导入走各自协议入口 |
+| 西门子 S7-1200/1500 标签导入 | 选择 `--driver siemens-s7plus`，用 `sync-plc-offline` 生成 MCS 副本，或用 `sync-plc-online sync` 将选中符号导入当前 Stu 工程。[S7Plus 标签同步](references/plc-s7plus-sync.md) | 此设备导入仅在 Stu 验证 |
 | 历史输入框嵌套长度修复 | `normalize-inputs`，独立主副本精确匹配 | 同左；正常工程无需修复 |
 
 新增按钮和页面的规格、共享工具及新建/克隆的业务区别见[离线控件与页面工厂](references/offline-factories.md)。Pro 普通新增控件使用无旧动作、无旧绑定的模板；显式 `clone_from` / `clone_button` 继承既有控件业务，`clone_window` 继承原控件与事件。`new_window` 未指定的事件参数沿用模板，需空事件时显式给空文本。不能把修改已有按钮的记录当成新增按钮验收。
@@ -133,6 +147,7 @@ Pro 和 Stu 画面使用对应原生入口的 `page-view-open` 激活，以实�
 - [按变量状态离线预览](references/native-ui.md#按变量状态离线预览)和[配方曲线](references/recipes-and-preview.md)。
 - PLC 供数、驱动类型码：[PLC 合同](references/plc-handoff.md)。
 - 汇川 PLC 自动导出与 McgsStu FreeTag 离线/在线同步：[FreeTag 同步规格](references/plc-freetag-sync.md)。
+- 西门子 S7Plus 批量导入前先在隔离副本预检，核对 TIA 访问权限及原厂符号来源。已验证的 G2 驱动冷开时将通道方向重建为 `rw_dir=2`。大批量工程须单独核验原厂 F4、保存、落盘文件和冷开结果。[S7Plus 同步与保存恢复](references/plc-s7plus-sync.md)
 - 统计与 CSV：[统计导出](references/statistics-and-export.md)。
 
 离线编辑授权不包含现场下载、设备写入或运行配方改写。地址/协议缺少依据时如实记待配置。包内来源和文件清单见 `references/source-provenance.json`、`references/package-files.sha256.json`；完整目录可搬移，测试用户工程不打包。
